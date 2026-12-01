@@ -46,8 +46,8 @@ Build one app at a time in this order: `users` -> `inventory` -> `issue_requests
 Use a custom user model from the very first migration (`AUTH_USER_MODEL = "users.User"`), with a `role` field:
 
 - `student`: browse instruments, create issue requests, book slots, view own history
-- `lab_assistant`: everything a student can do, plus approve/reject requests and mark instruments returned or under maintenance
-- `faculty`: everything a lab assistant can do, plus manage inventory, view the dashboard, and export reports
+- `lab_assistant`: everything a student can do, plus approve/reject requests and mark instruments returned or under maintenance, and view the dashboard
+- `faculty`: everything a lab assistant can do, plus manage inventory and export reports
 
 Enforce permissions in the Django views themselves (e.g. a `role_required` decorator or mixin checked at the top of each view) — not only by hiding buttons in the template. New users default to `student`. Only a superuser or faculty can change roles (via Django admin).
 
