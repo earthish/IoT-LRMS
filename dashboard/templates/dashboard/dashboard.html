@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1200px] flex-col gap-10 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <div class="flex flex-col gap-3">
+    <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Dashboard</span>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">The lab at a glance</h1>
+  </div>
+
+  {# ---- Summary tiles. Each tile with an admin page links to it. ---- #}
+  <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+    <a href="{% url 'admin:issue_requests_issuerequest_changelist' %}?status__exact=pending" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">Pending requests</span>
+      <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.pending }}</span>
+    </a>
+    <a href="{% url 'admin:issue_requests_issuerequest_changelist' %}?status__exact=issued" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">Currently issued</span>
+      <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.issued }}</span>
+    </a>
+    <div class="flex flex-col gap-1 rounded-card border border-line p-5 {% if counts.overdue %}bg-danger-bg{% else %}bg-white{% endif %}">
+      <span class="text-xs font-bold uppercase tracking-wider {% if counts.overdue %}text-danger-text{% else %}text-muted{% endif %}">Overdue</span>
+      <span class="text-4xl font-extrabold tracking-tight {% if counts.overdue %}text-danger-text{% else %}text-ink{% endif %}">{{ counts.overdue }}</span>
+    </div>
+    <a href="{% url 'admin:inventory_instrument_changelist' %}?status__exact=maintenance" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+      <span class="text-xs font-bold uppercase tracking-wider text-muted">Under maintenance</span>
+      <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.maintenance }}</span>
+    </a>
+    <div class="flex flex-col gap-1 rounded-card border border-line p-5 {% if counts.low_stock %}bg-warn-bg{% else %}bg-white{% endif %}">
+      <span class="text-xs font-bold uppercase tracking-wider {% if counts.low_stock %}text-warn-text{% else %}text-muted{% endif %}">Low stock</span>
+      <span class="text-4xl font-extrabold tracking-tight {% if counts.low_stock %}text-warn-text{% else %}text-ink{% endif %}">{{ counts.low_stock }}</span>
+    </div>
+  </div>
+
+  {# ---- Overdue ---- #}
+  <section class="flex flex-col gap-4">
+    <h2 class="m-0 text-2xl font-extrabold tracking-tight">Overdue returns</h2>
+    {% if overdue %}
+    <ul class="m-0 flex list-none flex-col gap-3 p-0">
+      {% for issue_request in overdue %}
+      <li class="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
+        <div class="flex flex-col gap-1">
+          <span class="font-bold">{{ issue_request.reference }} · {{ issue_request.user.display_name }}</span>
+          <span class="text-sm text-body">
+            {% for item in issue_request.items.all %}{{ item.instrument.name }} × {{ item.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </span>
+        </div>
+        <div class="flex items-center gap-4 text-sm">
+          <span class="text-body">Due {{ issue_request.due_at|date:"j M Y" }}</span>
+          <span class="rounded-full bg-danger-bg px-2.5 py-1 text-xs font-bold text-danger-text">{{ issue_request.due_at|timesince }} late</span>
+          <a href="{% url 'admin:issue_requests_issuerequest_change' issue_request.pk %}" class="font-semibold text-accent">Open</a>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-6 text-body">Nothing is overdue.</p>
+    {% endif %}
+  </section>
+
+  {# ---- Low stock ---- #}
+  <section class="flex flex-col gap-4">
+    <h2 class="m-0 text-2xl font-extrabold tracking-tight">Low stock</h2>
+    {% if low_stock %}
+    <ul class="m-0 flex list-none flex-col gap-2 p-0">
+      {% for item in low_stock %}
+      <li class="flex items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3">
+        <a href="{% url 'inventory:detail' item.pk %}" class="font-semibold text-ink no-underline hover:text-accent">{{ item.name }}</a>
+        <span class="text-sm text-body">{{ item.category.name }} · <strong>{{ item.quantity_available }}</strong> of {{ item.quantity_total }} left</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-6 text-body">Every instrument has enough units.</p>
+    {% endif %}
+  </section>
+
+  {# ---- Two bar lists side by side ---- #}
+  <div class="grid gap-10 lg:grid-cols-2">
+    <section class="flex flex-col gap-4">
+      <h2 class="m-0 text-2xl font-extrabold tracking-tight">Most requested instruments</h2>
+      {% if top_instruments %}
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        {% for row in top_instruments %}
+        <li class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-sm">
+            <a href="{% url 'inventory:detail' row.id %}" class="font-semibold text-ink no-underline hover:text-accent">{{ row.name }}</a>
+            <span class="text-body">{{ row.total }} unit{{ row.total|pluralize }}</span>
+          </div>
+          <span class="block h-2 overflow-hidden rounded-full bg-line-soft"><span class="block h-full rounded-full bg-accent" style="width: {{ row.percent }}%"></span></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="m-0 text-body">No instruments have been issued yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="flex flex-col gap-4">
+      <h2 class="m-0 text-2xl font-extrabold tracking-tight">Requests per month</h2>
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        {% for row in monthly %}
+        <li class="flex flex-col gap-1.5">
+          <div class="flex justify-between text-sm">
+            <span class="font-semibold text-ink">{{ row.label }}</span>
+            <span class="text-body">{{ row.total }}</span>
+          </div>
+          <span class="block h-2 overflow-hidden rounded-full bg-line-soft"><span class="block h-full rounded-full bg-accent" style="width: {{ row.percent }}%"></span></span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  {# ---- Recent activity ---- #}
+  <section class="flex flex-col gap-4">
+    <h2 class="m-0 text-2xl font-extrabold tracking-tight">Recent activity</h2>
+    {% if activity %}
+    <ul class="m-0 flex list-none flex-col p-0">
+      {% for entry in activity %}
+      <li class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-soft py-2.5 text-[15px]">
+        <span><strong>{{ entry.get_action_display }}</strong> · {{ entry.instrument.name }} · {{ entry.user.display_name }}</span>
+        <span class="text-sm text-muted">{{ entry.timestamp|date:"j M, H:i" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="m-0 text-body">No activity yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
