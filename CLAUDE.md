@@ -2,14 +2,14 @@
 
 Web app for the IoT lab at XIM University. Students log in with their university Google account, browse lab instruments, request to issue them (needs approval), and book time slots for shared resources such as the 3D printer. Lab staff and faculty approve requests and manage inventory. An "Oracle" feature suggests project ideas based on the components currently available.
 
-This is a university deliverable. The developer must be able to explain every part of the code. Prefer clear, simple code over clever code, and add short comments where the logic is not obvious (especially auth and booking conflicts).
+This is a university deliverable built by a team. Each developer must be able to explain every part of the code. Prefer clear, simple code over clever code, and add short comments where the logic is not obvious (especially auth and booking conflicts).
 
 ## Stack
 
 - Backend: Django
 - Database: PostgreSQL (SQLite is acceptable for early local dev only)
 - Auth: `django-allauth` with the Google provider
-- Frontend: **Django templates + Tailwind**, server-rendered. Views query the database directly and render HTML — there is no separate frontend project and no API layer for the core flow (auth, inventory, issue requests, bookings). Django admin is used as the staff/faculty approval interface initially.
+- Frontend: **Django templates + Tailwind**, server-rendered. Views query the database directly and render HTML — there is no separate frontend project and no API layer for the core flow (auth, inventory, issue requests, bookings). Every role does its daily work on the site's own styled pages (see "Staff pages"). Django admin is only a backup for the superuser and the place to change user roles.
 - Django REST Framework is installed but used **only** for isolated features that need async JSON calls from a template via `fetch()` — currently just the Oracle endpoint (see below). Do not build DRF serializers/viewsets for inventory, issue requests, bookings, or users. Those are plain Django views returning rendered templates.
 - QR codes: `qrcode` (Python)
 - Config: environment variables via `python-decouple` or `django-environ`
@@ -31,7 +31,43 @@ oracle/                 # LLM-powered project idea suggestions
 dashboard/              # utilization and admin analytics
 ```
 
-Build one app at a time in this order: `users` -> `inventory` -> `issue_requests` -> `bookings` -> `notifications` -> `oracle` -> `dashboard`. Stop after each app so the developer can review the diff, run it, and commit.
+## Features and status
+
+The whole project is to be built, not only what was shown at mid-semester. Features can be built in any order and in parallel, as long as what a feature needs is already merged into `main`. Update this table in the same branch as the feature.
+
+| Feature | Status | Needs first | Owner |
+|---|---|---|---|
+| `users` | Done | - | - |
+| `inventory` | Done, except image, datasheet and QR code | - | to be decided |
+| `issue_requests` | Workflow done. Not built: cancel a pending request, show the student the rejection reason, partial issue/return (details to be decided) | - | to be decided |
+| Staff pages | Not started | `inventory`, `issue_requests` (both merged) | to be decided |
+| Move to PostgreSQL | Not started | - | to be decided |
+| `bookings` | Not started | PostgreSQL | to be decided |
+| `notifications` | Not started | `issue_requests` (merged) | to be decided |
+| `oracle` | Not started | `inventory` (merged) | to be decided |
+| `dashboard` | First version done. Booking statistics not built | `bookings` for booking statistics | to be decided |
+| Deployment | Not started | the features above | to be decided |
+
+Work on one feature at a time and stop when it is complete, so the developer can review the diff, run it, and commit.
+
+## Team workflow
+
+- One branch per feature, created from an up-to-date `main`. Changes reach `main` only through a GitHub pull request.
+- Never commit to, merge into, or force-push `main`. Developers commit and push themselves unless they ask Claude to.
+- Do not add a Claude co-author line or any other Claude attribution to commits or pull requests.
+- Never commit `.env`, `db.sqlite3`, `venv/`, `tools/`, `design/` or `report/`.
+- Check who owns a feature before starting it. Do not change another person's feature without telling them.
+- Keep edits to shared files small: `iot_lrms/settings.py`, `iot_lrms/urls.py`, `templates/partials/navbar.html`, `requirements.txt` and this file.
+- After pulling `main`: `pip install -r requirements.txt`, `python manage.py migrate`, `python manage.py test`.
+- If two branches add a migration to the same app, merge `main` into the feature branch and create a merge migration (`python manage.py makemigrations --merge`).
+
+## Styling (Tailwind)
+
+- `static/css/output.css` is built from the templates and is committed. A new Tailwind class has no effect until it is rebuilt.
+- After changing any template, rebuild and commit the file with the change: `tools/tailwindcss -i static/src/input.css -o static/css/output.css --minify` (use `--watch` instead of `--minify` while working).
+- `tools/` is not in Git. Each developer downloads the Tailwind v4.3.3 standalone CLI into it once.
+- If `output.css` has a merge conflict, rebuild it instead of editing it by hand.
+- Reuse `templates/base.html` and the colours and styles of the existing pages.
 
 ## Authentication rules (security critical)
 
@@ -47,9 +83,9 @@ Use a custom user model from the very first migration (`AUTH_USER_MODEL = "users
 
 - `student`: browse instruments, create issue requests, book slots, view own history
 - `lab_assistant`: everything a student can do, plus approve/reject requests and mark instruments returned or under maintenance, and view the dashboard
-- `faculty`: everything a lab assistant can do, plus manage inventory and export reports
+- `faculty`: everything a lab assistant can do, plus manage inventory and export reports (export is planned later)
 
-Enforce permissions in the Django views themselves (e.g. a `role_required` decorator or mixin checked at the top of each view) — not only by hiding buttons in the template. New users default to `student`. Only a superuser or faculty can change roles (via Django admin).
+Enforce permissions in the Django views themselves, using the checks in `users/permissions.py` at the top of each view — not only by hiding buttons in the template. New users default to `student`. Only a superuser or faculty can change roles (via Django admin).
 
 ## Data model
 
@@ -89,7 +125,7 @@ OracleSuggestion
 
 ## Key logic requirements
 
-**Booking conflict prevention.** Two bookings for the same resource must never overlap. Enforce this at the database level, not just in Python, to avoid race conditions when two students book at once. Use PostgreSQL with `django.contrib.postgres.constraints.ExclusionConstraint` on the resource and the time range (`RangeOperators.OVERLAPS`, ignoring cancelled bookings). Also validate in the serializer so users get a clear error message. Enforce `end_time > start_time` and no bookings in the past.
+**Booking conflict prevention.** Two bookings for the same resource must never overlap. Enforce this at the database level, not just in Python, to avoid race conditions when two students book at once. Use PostgreSQL with `django.contrib.postgres.constraints.ExclusionConstraint` on the resource and the time range (`RangeOperators.OVERLAPS`, ignoring cancelled bookings). Also validate in the Django form so users get a clear error message. Enforce `end_time > start_time` and no bookings in the past. To be decided when planning: maximum booking length, lab hours, who can cancel, and how `completed` / `no_show` are set.
 
 **Issue request workflow.**
 1. Student adds available instruments to a basket (kept in the session), then submits it as one request (`pending`). A submitted request cannot be edited; forgotten items go in a new request. A student may have only one open (pending or approved) request per instrument.
@@ -99,7 +135,19 @@ OracleSuggestion
 5. Every transition writes a `UsageLog` entry per item and triggers a notification (notifications are wired in when the `notifications` app is built).
 6. Wrap state changes that touch quantity in `transaction.atomic()` with `select_for_update()` so two approvals cannot over-issue the same item.
 
-**Notifications.** Send an email on request approved, request rejected, and an upcoming due date. Keep the sending logic in `notifications/` so it can be swapped out later.
+**Notifications.** Send an email on request approved, request rejected, and an upcoming due date. Keep the sending logic in `notifications/` so it can be swapped out later. To be decided when planning: how early the due-date reminder is sent and which email service is used.
+
+**Low stock.** An instrument is low on stock when 3 or fewer units are left, or 20% or less of the total. The rule lives in `inventory/services.py`; every page must reuse it, not define its own.
+
+## Staff pages
+
+Staff and faculty work on the site's own pages, not in Django admin.
+
+- Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance.
+- Faculty only: add and edit instruments, including image and datasheet.
+- Reuse the functions in each app's `services.py`; do not repeat workflow logic in views.
+- Check the role in every view using `users/permissions.py`. Actions that change data use POST with CSRF protection.
+- Dashboard links point to these pages, not to Django admin.
 
 ## Oracle feature
 
@@ -113,6 +161,7 @@ A "monk/Socrates" style persona that suggests what can be built with the compone
 - Rate-limit per user (for example 5 requests per hour) using DRF throttling, and cache results briefly per unique inventory state.
 - Set a request timeout. On any failure, return a friendly fallback message ("The Oracle is meditating. Try again shortly.") with a 200 status and log the error server-side.
 - Save each suggestion to `OracleSuggestion`.
+- The Oracle needs its own page on the site that calls the endpoint. To be decided when planning: LLM provider and model.
 
 ## API conventions (Oracle only)
 
@@ -125,7 +174,7 @@ A "monk/Socrates" style persona that suggests what can be built with the compone
 - Small focused functions; put business logic (approval, booking, availability) in a `services.py` per app rather than inside views.
 - Every app gets tests in `tests.py` or `tests/`. At minimum cover: non-`xim.edu.in` login rejected, role permissions, overlapping booking rejected, approval/return updates availability correctly, Oracle fallback on LLM failure.
 - Migrations are committed. Never edit an applied migration; add a new one.
-- Register all models in Django admin with useful `list_display`, `list_filter`, and `search_fields`. Admin actions for approving/rejecting requests are welcome.
+- Register all models in Django admin with useful `list_display`, `list_filter`, and `search_fields`. Admin is a backup, not the staff interface.
 
 ## Model to use in Claude Code
 
@@ -133,8 +182,10 @@ Default to Sonnet for implementation work (apps, serializers, views, migrations,
 
 ## How to work with me
 
-- Before writing code for a new app, show a short plan and wait for approval.
-- Make small, reviewable changes. After each app, list the files changed, how to run it, and how to test it.
+"Me" is whichever team member is running Claude.
+
+- Before writing code for a new feature, show a short plan and wait for approval.
+- Make small, reviewable changes. After each feature, list the files changed, how to run it, and how to test it.
 - Ask when a requirement is ambiguous instead of guessing.
 - Do not add features, dependencies, or refactors that were not requested.
 - If something in this file conflicts with what would be simpler or safer, say so and explain why before deviating.
