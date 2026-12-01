@@ -121,7 +121,7 @@ A "monk/Socrates" style persona that suggests what can be built with the compone
 
 ## Code conventions
 
-- Python 3.9 (the current venv). Keep code 3.9-compatible: no `match` statements and no `X | Y` type-hint syntax. Follow PEP 8, format with `black`, sort imports with `isort`.
+- Python 3.12 for everyone: build the venv with 3.12 (Django 4.2 supports up to 3.12, so do not use 3.13 or newer). Follow PEP 8, format with `black`, sort imports with `isort`.
 - Small focused functions; put business logic (approval, booking, availability) in a `services.py` per app rather than inside views.
 - Every app gets tests in `tests.py` or `tests/`. At minimum cover: non-`xim.edu.in` login rejected, role permissions, overlapping booking rejected, approval/return updates availability correctly, Oracle fallback on LLM failure.
 - Migrations are committed. Never edit an applied migration; add a new one.
