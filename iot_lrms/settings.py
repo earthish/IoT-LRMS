@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'users',
     'inventory',
     'issue_requests',
+    'dashboard',
 ]
 
 MIDDLEWARE = [

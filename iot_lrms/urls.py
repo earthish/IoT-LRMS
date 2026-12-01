@@ -28,5 +28,6 @@ urlpatterns = [
     # Landing page after login
     path('inventory/', include('inventory.urls')),
     path('requests/', include('issue_requests.urls')),
+    path('dashboard/', include('dashboard.urls')),
     path('', home, name='home'),
 ]
