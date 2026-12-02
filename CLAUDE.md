@@ -1,6 +1,6 @@
 # IoT Lab Resource Management System (IoT-LRMS)
 
-Web app for the IoT lab at XIM University. Students log in with their university Google account, browse lab instruments, request to issue them (needs approval), and book time slots for shared resources such as the 3D printer. Lab staff and faculty approve requests and manage inventory. An "Oracle" feature suggests project ideas based on the components currently available.
+Web app for the IoT lab at XIM University. Students log in with their university Google account, browse lab instruments, request to issue them (needs approval), and book time slots for shared resources such as the 3D printer. Lab staff and faculty approve requests and manage inventory. A "Socrates" feature (a calm lab sage) suggests project ideas based on the components currently available.
 
 This is a university deliverable built by a team. Each developer must be able to explain every part of the code. Prefer clear, simple code over clever code, and add short comments where the logic is not obvious (especially auth and booking conflicts).
 
@@ -10,10 +10,10 @@ This is a university deliverable built by a team. Each developer must be able to
 - Database: PostgreSQL (SQLite is acceptable for early local dev only)
 - Auth: `django-allauth` with the Google provider
 - Frontend: **Django templates + Tailwind**, server-rendered. Views query the database directly and render HTML — there is no separate frontend project and no API layer for the core flow (auth, inventory, issue requests, bookings). Every role does its daily work on the site's own styled pages (see "Staff pages"). Django admin is only a backup for the superuser and the place to change user roles.
-- Django REST Framework is installed but used **only** for isolated features that need async JSON calls from a template via `fetch()` — currently just the Oracle endpoint (see below). Do not build DRF serializers/viewsets for inventory, issue requests, bookings, or users. Those are plain Django views returning rendered templates.
+- Django REST Framework is installed but used **only** for isolated features that need async JSON calls from a template via `fetch()` — currently just the Socrates endpoint (see below). Do not build DRF serializers/viewsets for inventory, issue requests, bookings, or users. Those are plain Django views returning rendered templates.
 - QR codes: `qrcode` (Python)
 - Config: environment variables via `python-decouple` or `django-environ`
-- Oracle LLM: a fast, lightweight model behind a small provider wrapper (see below)
+- Socrates LLM: a fast, lightweight model behind a small provider wrapper (see below)
 
 ### Why templates, not an API-consuming frontend
 This project has no separate client app (no mobile app, no SPA) right now. A full API layer (serializers, viewsets, a separate frontend fetching and re-rendering JSON) adds a layer of indirection with no payoff here, and is harder for a teammate with no frontend-framework experience to work on. Django's own request → view → template → response cycle is simpler to build, debug, and explain. If an Android app or SPA is ever built later, the DRF layer can be added incrementally app-by-app at that point — it does not need to be designed in now.
@@ -27,7 +27,7 @@ inventory/              # Instrument model, categories, QR generation
 issue_requests/         # IssueRequest workflow (request -> approve -> return)
 bookings/               # Slot booking for shared resources, conflict prevention
 notifications/          # email (and optional in-app) alerts
-oracle/                 # LLM-powered project idea suggestions
+socrates/               # LLM-powered project idea suggestions
 dashboard/              # utilization and admin analytics
 ```
 
@@ -44,8 +44,8 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 | Move to PostgreSQL | Not started | - | to be decided |
 | `bookings` | Not started | PostgreSQL | to be decided |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
-| `oracle` | Not started | `inventory` (merged) | to be decided |
-| `dashboard` | First version done. Booking statistics not built | `bookings` for booking statistics | to be decided |
+| `socrates` | Planned, no code yet. Read `docs/socrates-plan.md` first | `inventory` (merged) | Prithvish |
+| `dashboard` | First version done. Needs two fixes: rebuild `static/css/output.css` (8 classes missing) and use the shared low-stock rule. Booking statistics not built | `bookings` for booking statistics | to be decided |
 | Deployment | Not started | the features above | to be decided |
 
 Work on one feature at a time and stop when it is complete, so the developer can review the diff, run it, and commit.
@@ -118,7 +118,7 @@ Booking
 UsageLog
   user, instrument, action (requested | approved | rejected | issued | returned | booked | cancelled), timestamp, note
 
-OracleSuggestion
+SocratesSuggestion
   requested_by -> User, available_components (text snapshot), user_context (optional),
   suggestion_text, created_at
 ```
@@ -149,30 +149,32 @@ Staff and faculty work on the site's own pages, not in Django admin.
 - Check the role in every view using `users/permissions.py`. Actions that change data use POST with CSRF protection.
 - Dashboard links point to these pages, not to Django admin.
 
-## Oracle feature
+## Socrates feature
 
 A "monk/Socrates" style persona that suggests what can be built with the components currently available.
 
-- This is the one place DRF is used. Endpoint: `POST /api/oracle/suggest/` (authenticated, session-based). Optional body field `context` (one line from the student, max 200 characters). Called from a template via `fetch()` so the suggestion can appear without a full page reload.
+- This is the one place DRF is used. Endpoint: `POST /api/socrates/suggest/` (authenticated, session-based). Optional body field `context` (one line from the student, max 200 characters). Called from a template via `fetch()` so the suggestion can appear without a full page reload.
 - Query instruments with `status="available"` (and `quantity_available > 0`), build a compact comma-separated list, and send it to the LLM.
-- Put the LLM call in `oracle/llm.py` behind a single function, e.g. `generate_suggestion(system_prompt, user_prompt) -> str`. Read the provider, model name, and API key from environment variables so the provider can be changed without touching the views.
+- Put the LLM call in `socrates/llm.py` behind a single function, e.g. `generate_suggestion(system_prompt, user_prompt) -> str`. Read the provider, model name, and API key from environment variables so the provider can be changed without touching the views.
 - System prompt: a calm, slightly cryptic lab monk. Suggest 2-3 project ideas buildable this week using only the listed components. 2-3 sentences each, practical and specific. The tone carries the personality; the technical content must stay accurate and must not assume components that are not in the list.
 - Treat the student's `context` text as untrusted input. Keep it in the user message only, never in the system prompt.
 - Rate-limit per user (for example 5 requests per hour) using DRF throttling, and cache results briefly per unique inventory state.
-- Set a request timeout. On any failure, return a friendly fallback message ("The Oracle is meditating. Try again shortly.") with a 200 status and log the error server-side.
-- Save each suggestion to `OracleSuggestion`.
-- The Oracle needs its own page on the site that calls the endpoint. To be decided when planning: LLM provider and model.
+- Set a request timeout. On any failure, return a friendly fallback message ("Socrates is meditating. Try again shortly.") with a 200 status and log the error server-side.
+- Save each suggestion to `SocratesSuggestion`.
+- Socrates needs its own page on the site (`/socrates/`) that calls the endpoint.
+- Provider: Google Gemini through its HTTPS API using `requests` (no new dependency). Model: `gemini-3.5-flash-lite`, set in `.env`. Free-tier prompts are used by Google to improve its products, so the page warns students not to type personal details, and the prompt contains only the component list and the optional one-line context.
+- Full plan, decisions and test list: `docs/socrates-plan.md`.
 
-## API conventions (Oracle only)
+## API conventions (Socrates only)
 
-- Lives under `/api/oracle/`, JSON only, session auth via allauth. No other app should add `/api/` endpoints unless a real second client (mobile app, SPA) is actually being built.
+- Lives under `/api/socrates/`, JSON only, session auth via allauth. No other app should add `/api/` endpoints unless a real second client (mobile app, SPA) is actually being built.
 - Everywhere else: plain Django views, `select_related` / `prefetch_related` on queries that list or join, and Django's built-in `Paginator` for long lists rendered in templates.
 
 ## Code conventions
 
 - Python 3.12 for everyone: build the venv with 3.12 (Django 4.2 supports up to 3.12, so do not use 3.13 or newer). Follow PEP 8, format with `black`, sort imports with `isort`.
 - Small focused functions; put business logic (approval, booking, availability) in a `services.py` per app rather than inside views.
-- Every app gets tests in `tests.py` or `tests/`. At minimum cover: non-`xim.edu.in` login rejected, role permissions, overlapping booking rejected, approval/return updates availability correctly, Oracle fallback on LLM failure.
+- Every app gets tests in `tests.py` or `tests/`. At minimum cover: non-`xim.edu.in` login rejected, role permissions, overlapping booking rejected, approval/return updates availability correctly, Socrates fallback on LLM failure.
 - Migrations are committed. Never edit an applied migration; add a new one.
 - Register all models in Django admin with useful `list_display`, `list_filter`, and `search_fields`. Admin is a backup, not the staff interface.
 
