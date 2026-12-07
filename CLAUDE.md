@@ -44,7 +44,7 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 | Move to PostgreSQL | Not started | - | to be decided |
 | `bookings` | Not started | PostgreSQL | to be decided |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
-| `socrates` | Built on branch `socrates`, waiting for review and merge. Works with the `fake` provider; not yet tried with a real Gemini key. See `docs/socrates-plan.md` | `inventory` (merged) | Prithvish |
+| `socrates` | Built and working on branch `socrates`, **not merged yet** (more changes may come first). A floating monk button opens a chat window on every page for signed-in users. Real answers from Gemini (`gemini-3.5-flash-lite`), or sample answers with `LLM_PROVIDER=fake` (the default, no key needed). Each message is a fresh question; it does not remember the conversation. Details: `docs/socrates-plan.md` | `inventory` (merged) | Prithvish |
 | `dashboard` | First version done. One fix left: use the shared low-stock rule (its missing CSS is fixed by the CSS rebuild in the `socrates` branch). Booking statistics not built | `bookings` for booking statistics | to be decided |
 | Deployment | Not started | the features above | to be decided |
 

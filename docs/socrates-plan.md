@@ -1,6 +1,6 @@
 # Socrates: build plan and decisions
 
-Written on 2026-12-02 so the work can continue on another machine. Read `CLAUDE.md` first (project rules), then this file. The first version was built on 2026-12-07 on the `socrates` branch (30 tests, using the `fake` provider). It has not yet been tried with a real Gemini key.
+Written on 2026-12-02 so the work can continue on another machine. Read `CLAUDE.md` first (project rules), then this file. Built on 2026-12-07 on the `socrates` branch. It works with the `fake` provider and with a real Gemini key (`gemini-3.5-flash-lite`), and has been tried in a browser. The prompt was tuned after the first real answers (see "Persona and prompt rules").
 
 - **Owner:** Prithvish. Do not build this if someone else has taken it; check the table in `CLAUDE.md`.
 - **Branch:** create `socrates` from an up-to-date `main`. Never commit to `main`. The developer commits and pushes. No Claude co-author line.
@@ -117,6 +117,7 @@ The answer text is in `candidates[0].content.parts[0].text`. This is written fro
 ## Not yet confirmed
 
 - **Persona touch:** each answer ends with one very short question to the student, such as "What will you measure first?". It is one sentence in `SYSTEM_PROMPT` in `socrates/services.py`; delete it if not wanted.
-- **Not tried in a browser by the author:** the chat window (open/close, bubbles, typing dots, the animations) was built and its server side tested, but its JavaScript has not been exercised by an automated test.
+- **No automated test for the chat window's JavaScript** (open/close, bubbles, typing dots, scrolling). It was checked by hand in a browser; the server side is covered by tests.
+- **Ideas for later:** remember the conversation so a student can ask follow-ups (it would send recent messages with each request and use the free daily quota faster); keep the chat open when moving between pages.
 - Final wording of the privacy notice.
 - The report (LaTeX, kept in Overleaf and not in Git) still says "Oracle" in several chapters. Update it to "Socrates" when this feature is finished.
