@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ issue_request.reference }} · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1000px] flex-col gap-6 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <a href="{% url 'issue_requests:manage_list' %}" class="text-sm font-semibold">← All requests</a>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold tracking-tighter">{{ issue_request.reference }}</h1>
+    {% include "issue_requests/_status.html" %}
+    {% if is_overdue %}<span class="rounded-full bg-danger-bg px-2.5 py-1 text-xs font-bold text-danger-text">Overdue</span>{% endif %}
+  </div>
+
+  <dl class="m-0 flex flex-col gap-3 rounded-card border border-line bg-white p-5 text-[15px]">
+    <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Student</dt><dd class="m-0">{{ issue_request.user.display_name }} · {{ issue_request.user.email }}{% if issue_request.user.roll_number %} · {{ issue_request.user.roll_number }}{% endif %}</dd></div>
+    <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Purpose</dt><dd class="m-0">{{ issue_request.purpose }}</dd></div>
+    {% if issue_request.course_or_project %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Course or project</dt><dd class="m-0">{{ issue_request.course_or_project }}</dd></div>{% endif %}
+    <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Loan period</dt><dd class="m-0">{{ issue_request.duration_days }} day{{ issue_request.duration_days|pluralize }}</dd></div>
+    <div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Requested</dt><dd class="m-0">{{ issue_request.requested_at|date:"j M Y, H:i" }}</dd></div>
+    {% if issue_request.reviewed_at %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Reviewed</dt><dd class="m-0">{{ issue_request.reviewed_at|date:"j M Y, H:i" }} by {{ issue_request.reviewed_by.display_name }}</dd></div>{% endif %}
+    {% if issue_request.issued_at %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Issued</dt><dd class="m-0">{{ issue_request.issued_at|date:"j M Y" }}, due {{ issue_request.due_at|date:"j M Y" }}</dd></div>{% endif %}
+    {% if issue_request.returned_at %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Returned</dt><dd class="m-0">{{ issue_request.returned_at|date:"j M Y" }}</dd></div>{% endif %}
+    {% if issue_request.condition_on_issue %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Condition on issue</dt><dd class="m-0">{{ issue_request.condition_on_issue }}</dd></div>{% endif %}
+    {% if issue_request.condition_on_return %}<div><dt class="text-xs font-bold uppercase tracking-wider text-muted">Condition on return</dt><dd class="m-0">{{ issue_request.condition_on_return }}</dd></div>{% endif %}
+  </dl>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-xl font-extrabold tracking-tight">Items</h2>
+    <ul class="m-0 flex list-none flex-col gap-2 p-0">
+      {% for item in issue_request.items.all %}
+      <li class="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3">
+        <a href="{% url 'inventory:detail' item.instrument.pk %}" class="font-semibold text-ink no-underline hover:text-accent">{{ item.instrument.name }}</a>
+        <span class="text-sm text-body">× {{ item.quantity }} · {{ item.instrument.quantity_available }} in stock now</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {# Only the actions that fit the current status are shown. services.py checks the status again. #}
+  {% if issue_request.status == 'pending' %}
+  <section class="flex flex-col gap-5 rounded-card border border-line bg-white p-5">
+    <form method="post" action="{% url 'issue_requests:approve' issue_request.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="h-12 cursor-pointer rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">Approve</button>
+    </form>
+    <form method="post" action="{% url 'issue_requests:reject' issue_request.pk %}" class="flex flex-col gap-2 border-t border-line-soft pt-4">
+      {% csrf_token %}
+      <label for="id_reason" class="text-sm font-bold">Reason for rejecting</label>
+      <input id="id_reason" type="text" name="reason" maxlength="200" required class="h-12 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] text-ink">
+      <button type="submit" class="h-11 cursor-pointer self-start rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger-text">Reject</button>
+    </form>
+  </section>
+  {% elif issue_request.status == 'approved' %}
+  <form method="post" action="{% url 'issue_requests:issue' issue_request.pk %}" class="flex flex-col gap-2 rounded-card border border-line bg-white p-5">
+    {% csrf_token %}
+    <label for="id_condition" class="text-sm font-bold">Condition on issue <span class="font-normal text-muted">(optional)</span></label>
+    <textarea id="id_condition" name="condition" rows="3" maxlength="500" class="rounded-field border-[1.5px] border-line-strong bg-white px-3.5 py-3 text-[15px] text-ink">{{ issue_request.condition_on_issue }}</textarea>
+    <button type="submit" class="h-12 cursor-pointer self-start rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">Mark as issued</button>
+  </form>
+  {% elif issue_request.status == 'issued' %}
+  <form method="post" action="{% url 'issue_requests:return' issue_request.pk %}" class="flex flex-col gap-2 rounded-card border border-line bg-white p-5">
+    {% csrf_token %}
+    <label for="id_condition" class="text-sm font-bold">Condition on return <span class="font-normal text-muted">(optional)</span></label>
+    <textarea id="id_condition" name="condition" rows="3" maxlength="500" class="rounded-field border-[1.5px] border-line-strong bg-white px-3.5 py-3 text-[15px] text-ink">{{ issue_request.condition_on_return }}</textarea>
+    <button type="submit" class="h-12 cursor-pointer self-start rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">Mark as returned</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

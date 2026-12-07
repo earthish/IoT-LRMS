@@ -26,3 +26,15 @@ class SubmitRequestForm(forms.Form):
     agree = forms.BooleanField(
         error_messages={"required": "Please confirm you will return the items on time."}
     )
+
+
+class RejectForm(forms.Form):
+    reason = forms.CharField(
+        max_length=200, error_messages={"required": "Give a reason for rejecting."}
+    )
+
+
+class ConditionForm(forms.Form):
+    """Optional note on the state of the items when issued or returned."""
+
+    condition = forms.CharField(max_length=500, required=False)

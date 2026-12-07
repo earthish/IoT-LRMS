@@ -13,21 +13,10 @@ from django.utils import timezone
 
 from inventory.models import Instrument
 from issue_requests.models import IssueRequest, IssueRequestItem, UsageLog
+from issue_requests.services import overdue_requests
 
 # An instrument counts as "low" when 20% or less of its units are left.
 LOW_STOCK_DIVISOR = 5
-
-
-def overdue_requests():
-    """Requests handed over whose return date has passed, most overdue first."""
-    return (
-        IssueRequest.objects.filter(
-            status=IssueRequest.Status.ISSUED, due_at__lt=timezone.now()
-        )
-        .select_related("user")
-        .prefetch_related("items__instrument")
-        .order_by("due_at")
-    )
 
 
 def low_stock_instruments():

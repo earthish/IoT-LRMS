@@ -4,6 +4,7 @@
 {% url 'issue_requests:list' as requests_url %}
 {% url 'issue_requests:basket' as basket_url %}
 {% url 'dashboard:index' as dashboard_url %}
+{% url 'issue_requests:manage_list' as manage_url %}
 {% with section=request.resolver_match.app_name %}
 <header class="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
   <nav aria-label="Main" class="mx-auto flex h-18 max-w-[1200px] items-center justify-between gap-6 px-6">
@@ -26,6 +27,8 @@
       {% if user.is_staff %}
       <a href="{{ dashboard_url }}" {% if section == 'dashboard' %}aria-current="page"{% endif %}
          class="px-4 py-3 text-[15px] no-underline {% if section == 'dashboard' %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Dashboard</a>
+      <a href="{{ manage_url }}" {% if manage_url in request.path %}aria-current="page"{% endif %}
+         class="px-4 py-3 text-[15px] no-underline {% if manage_url in request.path %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Manage requests</a>
       {% endif %}
       <a href="{{ requests_url }}" {% if request.path == requests_url %}aria-current="page"{% endif %}
          class="px-4 py-3 text-[15px] no-underline {% if request.path == requests_url %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">My requests{% if open_request_count %} <span class="ml-1 rounded-full bg-sky-deep px-2 py-0.5 text-xs font-extrabold text-deep">{{ open_request_count }}</span>{% endif %}</a>
@@ -71,6 +74,7 @@
         {% if user.is_authenticated %}
         {% if user.is_staff %}
         <a href="{{ dashboard_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'dashboard' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Dashboard</a>
+        <a href="{{ manage_url }}" class="py-3.5 text-[17px] no-underline {% if manage_url in request.path %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Manage requests</a>
         {% endif %}
         <a href="{{ requests_url }}" class="py-3.5 text-[17px] no-underline {% if request.path == requests_url %}font-bold text-ink{% else %}font-medium text-body{% endif %}">My requests{% if open_request_count %} ({{ open_request_count }}){% endif %}</a>
         <a href="{{ basket_url }}" class="py-3.5 text-[17px] font-medium text-body no-underline">Your request basket{% if basket_count %} ({{ basket_count }}){% endif %}</a>

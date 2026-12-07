@@ -85,6 +85,19 @@ def create_request(user, basket_items, purpose, course_or_project, duration_days
     return issue_request
 
 
+# ---------------------------------------------------------------- queries
+
+
+def overdue_requests():
+    """Requests handed over whose return date has passed, most overdue first."""
+    return (
+        IssueRequest.objects.filter(status=IssueRequest.Status.ISSUED, due_at__lt=timezone.now())
+        .select_related("user")
+        .prefetch_related("items__instrument")
+        .order_by("due_at")
+    )
+
+
 # ------------------------------------------------------------ staff actions
 
 
@@ -127,7 +140,7 @@ def reject(issue_request, staff, reason=""):
     return locked
 
 
-def issue(issue_request, staff):
+def issue(issue_request, staff, condition=""):
     """Hand the items over: take the units out of stock and set the due date.
 
     All or nothing: if any item has too few units left, nothing changes.
@@ -159,12 +172,15 @@ def issue(issue_request, staff):
         locked.status = IssueRequest.Status.ISSUED
         locked.issued_at = now
         locked.due_at = now + timedelta(days=locked.duration_days)
+        # An empty box keeps any note that was typed earlier in the admin.
+        if condition:
+            locked.condition_on_issue = condition
         locked.save()
         _log_all_items(locked, UsageLog.Action.ISSUED, f"{locked.reference} issued by {staff.email}")
     return locked
 
 
-def mark_returned(issue_request, staff):
+def mark_returned(issue_request, staff, condition=""):
     """Take the items back: put the units back in stock."""
     with transaction.atomic():
         locked = _lock_request(issue_request, IssueRequest.Status.ISSUED)
@@ -185,6 +201,8 @@ def mark_returned(issue_request, staff):
 
         locked.status = IssueRequest.Status.RETURNED
         locked.returned_at = timezone.now()
+        if condition:
+            locked.condition_on_return = condition
         locked.save()
         _log_all_items(locked, UsageLog.Action.RETURNED, f"{locked.reference} returned, received by {staff.email}")
     return locked
