@@ -19,6 +19,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from inventory.models import Instrument
+from users.permissions import can_request
 
 from .models import IssueRequest, IssueRequestItem, UsageLog
 
@@ -34,6 +35,8 @@ class RequestError(Exception):
 
 def request_blocker(user, instrument, quantity=1):
     """Why this user cannot request this instrument, or None if they can."""
+    if not can_request(user):
+        return "Only students can request items."
     if instrument.is_bookable:
         return f"{instrument.name} is a shared resource. It is booked by time slot, not issued."
     if instrument.status != Instrument.Status.AVAILABLE:

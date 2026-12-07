@@ -27,3 +27,21 @@ def staff_required(view):
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def can_request(user):
+    """Only students borrow items. Lab assistants and faculty handle the requests."""
+    return getattr(user, "role", None) == "student"
+
+
+def student_required(view):
+    """View decorator for the basket and "My requests": students only."""
+
+    @wraps(view)
+    @login_required
+    def wrapper(request, *args, **kwargs):
+        if not can_request(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return wrapper

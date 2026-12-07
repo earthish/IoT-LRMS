@@ -1,10 +1,10 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from inventory.models import Instrument
+from users.permissions import student_required
 
 from . import basket, services
 from .forms import AddToBasketForm, SubmitRequestForm
@@ -13,7 +13,7 @@ from .models import IssueRequest
 PAGE_SIZE = 10
 
 
-@login_required
+@student_required
 @require_POST
 def basket_add(request, instrument_id):
     """'Add to request' button on an instrument page (also used to change a quantity)."""
@@ -34,7 +34,7 @@ def basket_add(request, instrument_id):
     return redirect("inventory:list")
 
 
-@login_required
+@student_required
 @require_POST
 def basket_update(request, instrument_id):
     """Change a quantity from the basket page."""
@@ -52,14 +52,14 @@ def basket_update(request, instrument_id):
     return redirect("issue_requests:basket")
 
 
-@login_required
+@student_required
 @require_POST
 def basket_remove(request, instrument_id):
     basket.remove_item(request, instrument_id)
     return redirect("issue_requests:basket")
 
 
-@login_required
+@student_required
 def basket_view(request):
     """Show the basket (GET) and submit it as a request (POST)."""
     items = basket.get_items(request)
@@ -93,7 +93,7 @@ def basket_view(request):
     )
 
 
-@login_required
+@student_required
 def my_requests(request):
     """The signed-in user's own requests only (never anyone else's)."""
     requests = (
