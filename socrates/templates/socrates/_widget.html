@@ -1,0 +1,217 @@
+{% comment %}
+  The Socrates chat window, for signed-in users on every page.
+  A floating monk button sits at the bottom right. Pressing it opens a small chat
+  window above it. Each message you send asks /api/socrates/suggest/ for ideas
+  (the server does not remember earlier messages; every message is a fresh question).
+  The monk floats and a soft ring pulses behind it to catch the eye. Both animations
+  switch off for people who asked their device for reduced motion ("motion-safe").
+{% endcomment %}
+{% if user.is_authenticated %}
+
+{# The wandering sage, drawn once and reused (<use>) in the button, the chat header and every reply. #}
+<svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
+  <symbol id="socrates-monk" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="32" class="fill-ice"/>
+    <g transform="translate(3.2 3) scale(0.9)">
+      <ellipse cx="30" cy="61" rx="20" ry="1.8" opacity="0.18" class="fill-ink"/>
+      {# cloak, then the arm reaching for the staff #}
+      <path d="M23 28 C28 26 33 28 36 32 C40 39 38 48 46 60 C36 62.5 22 62.5 12 60 C19 50 17 33 23 28 Z" class="fill-ink"/>
+      <path d="M30 33 C36 35 41 34 46 30 L48 35 C43 41 36 42 30 40 Z" class="fill-ink"/>
+      {# head, long beard, then the wide-brimmed hat #}
+      <circle cx="29" cy="23" r="6" class="fill-ink"/>
+      <path d="M31 23 C36 22.5 39 25 38 28.5 C37 35 35 40 31 46 C30.5 39 28 32 25 27 C28 27 30 26 31 23 Z" class="fill-paper"/>
+      <path d="M22 19 C22 13 24.5 10.5 29 10.5 C33.5 10.5 35 13.5 35.5 18 Z" class="fill-ink"/>
+      <path d="M11 22.5 C18 17 34 14.5 46 18 C43 22 35 21.5 28 22.5 C21 23.5 15 25 11 22.5 Z" class="fill-ink"/>
+      {# staff, the hand holding it, and the little bundle hanging from the top #}
+      <path d="M48 10 L47 60" fill="none" stroke-width="2.4" stroke-linecap="round" class="stroke-ink"/>
+      <circle cx="47.6" cy="33" r="2.8" class="fill-ink"/>
+      <path d="M48 12 L52 15" fill="none" stroke-width="1.2" class="stroke-ink"/>
+      <circle cx="52.6" cy="18" r="3.6" class="fill-ink"/>
+    </g>
+  </symbol>
+</svg>
+
+<div class="fixed bottom-5 right-5 z-20 flex flex-col items-end gap-3 md:bottom-7 md:right-7">
+
+  {# ---- The chat window (hidden until the monk is pressed) ---- #}
+  <section id="socrates-panel" role="dialog" aria-label="Chat with Socrates"
+           class="hidden h-[38rem] max-h-[calc(100vh-10rem)] w-[calc(100vw-2.5rem)] max-w-[28rem] flex-col overflow-hidden rounded-panel border border-line bg-white shadow-panel">
+    <header class="flex items-center gap-3 bg-accent px-4 py-3 text-paper">
+      <svg viewBox="0 0 64 64" aria-hidden="true" class="size-9 shrink-0 rounded-full"><use href="#socrates-monk"/></svg>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <span class="text-[15px] font-extrabold leading-tight">Socrates</span>
+        <span class="text-xs leading-tight text-sky-deep">Ideas from what is on the shelves</span>
+      </div>
+      <button type="button" id="socrates-close" aria-label="Close the chat"
+              class="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-xl leading-none text-paper hover:bg-deep">&times;</button>
+    </header>
+
+    <div id="socrates-messages" aria-live="polite" class="flex flex-1 flex-col gap-3 overflow-y-auto bg-surface px-4 py-4"></div>
+
+    <div id="socrates-chips" class="flex flex-wrap gap-2 bg-surface px-4 pb-3">
+      <button type="button" id="socrates-surprise"
+              class="cursor-pointer rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-[13px] font-semibold text-ink hover:bg-sky">Surprise me</button>
+    </div>
+
+    <form id="socrates-form" class="flex flex-col gap-2 border-t border-line bg-white p-3">
+      {% csrf_token %}
+      <div class="flex gap-2">
+        <label for="socrates-input" class="sr-only">Tell Socrates what you like (optional)</label>
+        <input id="socrates-input" type="text" maxlength="200" autocomplete="off" placeholder="Tell Socrates what you like…"
+               class="h-11 min-w-0 flex-1 rounded-full border-[1.5px] border-line-strong bg-white px-4 text-sm text-ink">
+        <button id="socrates-send" type="submit"
+                class="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-semibold text-paper hover:bg-deep disabled:cursor-wait disabled:opacity-60">Send</button>
+      </div>
+      {# Shown here because free-tier prompts are used by Google to improve its products. #}
+      <p class="m-0 text-[11px] leading-snug text-muted">Your note and the stock list are sent to Google's Gemini. Do not include personal details.</p>
+    </form>
+  </section>
+
+  {# ---- The floating monk button with its caption ---- #}
+  <button type="button" id="socrates-toggle" aria-expanded="false" aria-controls="socrates-panel"
+          aria-label="Chat with Socrates for project ideas"
+          class="group flex w-28 cursor-pointer flex-col items-center gap-2 border-0 bg-transparent p-0">
+    <span class="relative size-14 md:size-16 motion-safe:animate-float">
+      <span class="absolute inset-0 rounded-full bg-accent motion-safe:animate-ripple" aria-hidden="true"></span>
+      <svg viewBox="0 0 64 64" aria-hidden="true"
+           class="relative size-full rounded-full shadow-lift transition-transform group-hover:scale-110"><use href="#socrates-monk"/></svg>
+    </span>
+    <span id="socrates-caption" class="rounded-full border border-line bg-white px-3 py-1.5 text-center text-xs font-bold leading-tight text-ink shadow-menu">Unsure about what to do?</span>
+  </button>
+</div>
+
+{# Templates for the chat bubbles. The script copies these and fills in the text. #}
+<template id="socrates-bot-template">
+  <div class="flex scroll-mt-3 items-end gap-2">
+    <svg viewBox="0 0 64 64" aria-hidden="true" class="size-8 shrink-0 rounded-full"><use href="#socrates-monk"/></svg>
+    <p class="m-0 max-w-[88%] whitespace-pre-line rounded-2xl rounded-bl-sm bg-sky px-3 py-2 text-sm leading-normal text-ink"></p>
+  </div>
+</template>
+<template id="socrates-user-template">
+  <div class="flex justify-end">
+    <p class="m-0 max-w-[88%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-sm leading-normal text-paper"></p>
+  </div>
+</template>
+<template id="socrates-typing-template">
+  <div class="flex items-end gap-2">
+    <svg viewBox="0 0 64 64" aria-hidden="true" class="size-8 shrink-0 rounded-full"><use href="#socrates-monk"/></svg>
+    <div class="flex items-center gap-1.5 rounded-2xl rounded-bl-sm bg-sky px-4 py-3.5">
+      <span class="sr-only">Socrates is thinking</span>
+      <span class="size-1.5 rounded-full bg-accent motion-safe:animate-bounce"></span>
+      <span class="size-1.5 rounded-full bg-accent [animation-delay:150ms] motion-safe:animate-bounce"></span>
+      <span class="size-1.5 rounded-full bg-accent [animation-delay:300ms] motion-safe:animate-bounce"></span>
+    </div>
+  </div>
+</template>
+
+<script>
+  // Opens and closes the chat window, and sends each message to
+  // /api/socrates/suggest/ with fetch(). Text is always put on the page with
+  // textContent (never innerHTML), so nothing typed or returned can run as HTML.
+  (function () {
+    const toggle = document.getElementById("socrates-toggle");
+    const panel = document.getElementById("socrates-panel");
+    const caption = document.getElementById("socrates-caption");
+    const messages = document.getElementById("socrates-messages");
+    const form = document.getElementById("socrates-form");
+    const input = document.getElementById("socrates-input");
+    const sendButton = document.getElementById("socrates-send");
+    const csrfToken = form.querySelector("[name=csrfmiddlewaretoken]").value;
+    const API_URL = "{% url 'socrates_api:suggest' %}";
+    let greeted = false;
+
+    // Smooth scrolling, unless the person asked their device for reduced motion.
+    const scrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+
+    // Copies one of the <template> bubbles and puts the text in it.
+    function addBubble(templateId, text) {
+      const row = document.getElementById(templateId).content.firstElementChild.cloneNode(true);
+      if (text !== undefined) row.querySelector("p").textContent = text;
+      messages.appendChild(row);
+      return row;
+    }
+
+    function scrollToBottom() {
+      messages.scrollTo({ top: messages.scrollHeight, behavior: scrollBehavior });
+    }
+
+    // A reply from Socrates. isNotice is for problems (limit reached, AI down): shown in amber.
+    function addReply(text, isNotice) {
+      const row = addBubble("socrates-bot-template", text);
+      if (isNotice) {
+        const bubble = row.querySelector("p");
+        bubble.classList.remove("bg-sky", "text-ink");
+        bubble.classList.add("bg-warn-bg", "text-warn-text");
+      }
+      // A long reply is scrolled so that its START is at the top of the window
+      // (so you read it from the beginning). A short one just goes to the bottom.
+      if (row.offsetHeight > messages.clientHeight - 24) {
+        row.scrollIntoView({ block: "start", behavior: scrollBehavior });
+      } else {
+        scrollToBottom();
+      }
+    }
+
+    function setOpen(open) {
+      panel.classList.toggle("hidden", !open);
+      panel.classList.toggle("flex", open);
+      caption.classList.toggle("hidden", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) {
+        if (!greeted) {
+          addReply("Greetings, seeker. Tell me what you enjoy, or let me surprise you.");
+          greeted = true;
+        }
+        input.focus();
+      } else {
+        toggle.focus();
+      }
+    }
+
+    async function ask(context) {
+      const chips = document.getElementById("socrates-chips");
+      if (chips) chips.remove();  // the "Surprise me" shortcut is only for the first message
+      addBubble("socrates-user-template", context || "Surprise me");
+      const typing = addBubble("socrates-typing-template");
+      scrollToBottom();
+      input.disabled = true;
+      sendButton.disabled = true;
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify({ context: context }),
+        });
+        typing.remove();
+        if (response.status === 429) {
+          addReply("You have asked enough for now. Try again in a while.", true);
+        } else if (!response.ok) {
+          addReply("Something went wrong. Please try again.", true);
+        } else {
+          const data = await response.json();
+          addReply(data.suggestion, data.fallback);
+        }
+      } catch (error) {
+        typing.remove();
+        addReply("Could not reach the server. Check your connection and try again.", true);
+      }
+      input.disabled = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+
+    toggle.addEventListener("click", () => setOpen(panel.classList.contains("hidden")));
+    document.getElementById("socrates-close").addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !panel.classList.contains("hidden")) setOpen(false);
+    });
+    document.getElementById("socrates-surprise").addEventListener("click", () => ask(""));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      input.value = "";
+      ask(text);  // an empty message is the same as "Surprise me"
+    });
+  })();
+</script>
+{% endif %}
