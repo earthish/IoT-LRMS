@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'inventory',
     'issue_requests',
     'dashboard',
+    'socrates',
 ]
 
 MIDDLEWARE = [
@@ -216,4 +217,17 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # Socrates costs money or free quota per question, so each user is limited.
+    'DEFAULT_THROTTLE_RATES': {
+        'socrates': '5/hour',
+    },
 }
+
+# --- Socrates (AI suggestions) ---
+
+# gemini = Google Gemini (needs LLM_API_KEY). fake = a canned answer with no
+# network, so the app runs without a key. See docs/socrates-plan.md.
+LLM_PROVIDER = config('LLM_PROVIDER', default='fake')
+LLM_MODEL = config('LLM_MODEL', default='gemini-3.5-flash-lite')
+LLM_API_KEY = config('LLM_API_KEY', default='')  # secret: only in .env, never in Git
+LLM_TIMEOUT = config('LLM_TIMEOUT', default=20, cast=int)  # seconds

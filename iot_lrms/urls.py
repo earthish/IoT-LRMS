@@ -29,5 +29,8 @@ urlpatterns = [
     path('inventory/', include('inventory.urls')),
     path('requests/', include('issue_requests.urls')),
     path('dashboard/', include('dashboard.urls')),
+    path('socrates/', include('socrates.urls')),
+    # The only JSON API in the project
+    path('api/socrates/', include('socrates.api_urls')),
     path('', home, name='home'),
 ]

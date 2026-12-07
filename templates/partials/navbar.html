@@ -4,6 +4,7 @@
 {% url 'issue_requests:list' as requests_url %}
 {% url 'issue_requests:basket' as basket_url %}
 {% url 'dashboard:index' as dashboard_url %}
+{% url 'socrates:page' as socrates_url %}
 {% with section=request.resolver_match.app_name %}
 <header class="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
   <nav aria-label="Main" class="mx-auto flex h-18 max-w-[1200px] items-center justify-between gap-6 px-6">
@@ -23,6 +24,8 @@
          class="px-4 py-3 text-[15px] no-underline {% if section == 'inventory' %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Inventory</a>
 
       {% if user.is_authenticated %}
+      <a href="{{ socrates_url }}" {% if section == 'socrates' %}aria-current="page"{% endif %}
+         class="px-4 py-3 text-[15px] no-underline {% if section == 'socrates' %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Socrates</a>
       {% if user.is_staff %}
       <a href="{{ dashboard_url }}" {% if section == 'dashboard' %}aria-current="page"{% endif %}
          class="px-4 py-3 text-[15px] no-underline {% if section == 'dashboard' %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Dashboard</a>
@@ -69,6 +72,7 @@
         <a href="{{ home_url }}" class="py-3.5 text-[17px] no-underline {% if request.path == home_url %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Home</a>
         <a href="{{ inventory_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'inventory' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Inventory</a>
         {% if user.is_authenticated %}
+        <a href="{{ socrates_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'socrates' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Socrates</a>
         {% if user.is_staff %}
         <a href="{{ dashboard_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'dashboard' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Dashboard</a>
         {% endif %}

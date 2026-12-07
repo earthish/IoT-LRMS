@@ -1,6 +1,6 @@
 # Socrates: build plan and decisions
 
-Written on 2026-12-02 so the work can continue on another machine. Read `CLAUDE.md` first (project rules), then this file. No Socrates code exists yet.
+Written on 2026-12-02 so the work can continue on another machine. Read `CLAUDE.md` first (project rules), then this file. The first version was built on 2026-12-07 on the `socrates` branch (30 tests, using the `fake` provider). It has not yet been tried with a real Gemini key.
 
 - **Owner:** Prithvish. Do not build this if someone else has taken it; check the table in `CLAUDE.md`.
 - **Branch:** create `socrates` from an up-to-date `main`. Never commit to `main`. The developer commits and pushes. No Claude co-author line.
@@ -116,6 +116,6 @@ The answer text is in `candidates[0].content.parts[0].text`. This is written fro
 
 ## Not yet confirmed
 
-- **Persona touch:** end each answer with one short question to the student, such as "What would you measure first?". Suggested, not confirmed. If unsure, ask.
+- **Persona touch:** each answer ends with one short question to the student, such as "What would you measure first?". It is one sentence in `SYSTEM_PROMPT` in `socrates/services.py` ("End with one short question..."); delete it if not wanted.
 - Final wording of the privacy notice.
 - The report (LaTeX, kept in Overleaf and not in Git) still says "Oracle" in several chapters. Update it to "Socrates" when this feature is finished.

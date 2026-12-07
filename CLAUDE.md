@@ -44,8 +44,8 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 | Move to PostgreSQL | Not started | - | to be decided |
 | `bookings` | Not started | PostgreSQL | to be decided |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
-| `socrates` | Planned, no code yet. Read `docs/socrates-plan.md` first | `inventory` (merged) | Prithvish |
-| `dashboard` | First version done. Needs two fixes: rebuild `static/css/output.css` (8 classes missing) and use the shared low-stock rule. Booking statistics not built | `bookings` for booking statistics | to be decided |
+| `socrates` | Built on branch `socrates`, waiting for review and merge. Works with the `fake` provider; not yet tried with a real Gemini key. See `docs/socrates-plan.md` | `inventory` (merged) | Prithvish |
+| `dashboard` | First version done. One fix left: use the shared low-stock rule (its missing CSS is fixed by the CSS rebuild in the `socrates` branch). Booking statistics not built | `bookings` for booking statistics | to be decided |
 | Deployment | Not started | the features above | to be decided |
 
 Work on one feature at a time and stop when it is complete, so the developer can review the diff, run it, and commit.
