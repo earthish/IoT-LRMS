@@ -29,5 +29,7 @@ urlpatterns = [
     path('inventory/', include('inventory.urls')),
     path('requests/', include('issue_requests.urls')),
     path('dashboard/', include('dashboard.urls')),
+    # The only JSON API in the project (used by the Socrates chat window)
+    path('api/socrates/', include('socrates.api_urls')),
     path('', home, name='home'),
 ]
