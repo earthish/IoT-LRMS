@@ -49,6 +49,7 @@
             <span class="mt-2 self-start rounded-full bg-sky-deep px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-deep">{{ user.get_role_display }}</span>
           </div>
           {% if user.is_staff %}
+          <a href="{% url 'inventory:maintenance' %}" class="flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-ink no-underline hover:bg-surface">Maintenance</a>
           <a href="{% url 'admin:index' %}" class="flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-ink no-underline hover:bg-surface">Admin</a>
           {% endif %}
           {# allauth only signs out on POST, so this is a form, not a link #}
@@ -87,6 +88,7 @@
             </span>
           </div>
           {% if user.is_staff %}
+          <a href="{% url 'inventory:maintenance' %}" class="py-3.5 text-[17px] font-medium text-ink no-underline">Maintenance</a>
           <a href="{% url 'admin:index' %}" class="py-3.5 text-[17px] font-medium text-ink no-underline">Admin</a>
           {% endif %}
           <form method="post" action="{% url 'account_logout' %}">

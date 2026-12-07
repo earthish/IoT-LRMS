@@ -42,6 +42,8 @@ class IssueRequest(models.Model):
         related_name="reviewed_requests",
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # Shown to the student on "My requests".
+    rejection_reason = models.CharField(max_length=300, blank=True)
     issued_at = models.DateTimeField(null=True, blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)

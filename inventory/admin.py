@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from issue_requests.services import reject_for_maintenance
+
 from users.permissions import is_faculty, is_lab_assistant_or_above
 
 from .models import Category, Instrument
@@ -58,6 +60,19 @@ class InstrumentAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return is_faculty(request.user)
+
+    def save_model(self, request, obj, form, change):
+        # Same rule as the site's maintenance page: setting "under maintenance"
+        # here also rejects the requests still waiting for this instrument.
+        if (
+            change
+            and "status" in form.changed_data
+            and obj.status == Instrument.Status.MAINTENANCE
+        ):
+            rejected = reject_for_maintenance(obj, request.user)
+            if rejected:
+                self.message_user(request, f"{rejected} waiting request(s) rejected.")
+        super().save_model(request, obj, form, change)
 
     def get_readonly_fields(self, request, obj=None):
         if is_faculty(request.user):

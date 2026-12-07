@@ -4,17 +4,13 @@ These views only check the role, read the form and show messages. The workflow
 rules (status order, stock, locking, usage log) stay in services.py.
 """
 
-from functools import wraps
-
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from users.permissions import is_lab_assistant_or_above
+from users.permissions import staff_required
 
 from . import services
 from .forms import ConditionForm, RejectForm
@@ -32,19 +28,6 @@ FILTERS = {
     "rejected": "Rejected",
     "all": "All",
 }
-
-
-def staff_required(view):
-    """Allow signed-in lab assistants and faculty only; others get a 403."""
-
-    @wraps(view)
-    @login_required
-    def wrapper(request, *args, **kwargs):
-        if not is_lab_assistant_or_above(request.user):
-            raise PermissionDenied
-        return view(request, *args, **kwargs)
-
-    return wrapper
 
 
 @staff_required

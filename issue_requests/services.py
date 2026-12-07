@@ -15,6 +15,7 @@ ignores row locks; PostgreSQL, which we will deploy on, enforces them.)
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from inventory.models import Instrument
@@ -98,6 +99,18 @@ def overdue_requests():
     )
 
 
+def waiting_counts():
+    """{instrument id: number of pending or approved requests that include it}."""
+    rows = (
+        IssueRequestItem.objects.filter(
+            request__status__in=[IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED]
+        )
+        .values("instrument_id")
+        .annotate(total=Count("id"))
+    )
+    return {row["instrument_id"]: row["total"] for row in rows}
+
+
 # ------------------------------------------------------------ staff actions
 
 
@@ -128,16 +141,44 @@ def approve(issue_request, staff):
     return locked
 
 
+def _mark_rejected(locked, staff, reason):
+    """Shared by both kinds of rejection. `locked` is already row-locked."""
+    locked.status = IssueRequest.Status.REJECTED
+    locked.reviewed_by = staff
+    locked.reviewed_at = timezone.now()
+    locked.rejection_reason = reason
+    locked.save()
+    note = f"{locked.reference} rejected by {staff.email}"
+    _log_all_items(locked, UsageLog.Action.REJECTED, f"{note}: {reason}" if reason else note)
+
+
 def reject(issue_request, staff, reason=""):
     with transaction.atomic():
         locked = _lock_request(issue_request, IssueRequest.Status.PENDING)
-        locked.status = IssueRequest.Status.REJECTED
-        locked.reviewed_by = staff
-        locked.reviewed_at = timezone.now()
-        locked.save()
-        note = f"{locked.reference} rejected by {staff.email}"
-        _log_all_items(locked, UsageLog.Action.REJECTED, f"{note}: {reason}" if reason else note)
+        _mark_rejected(locked, staff, reason)
     return locked
+
+
+def reject_for_maintenance(instrument, staff):
+    """Reject every request still waiting for this instrument. Returns how many.
+
+    "Waiting" means pending or approved: nothing has been handed over yet.
+    Issued requests are left alone. The whole request is rejected, including
+    any other items in it, because a request is always handled as one.
+    """
+    with transaction.atomic():
+        waiting = IssueRequest.objects.select_for_update().filter(
+            status__in=[IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED],
+            pk__in=IssueRequestItem.objects.filter(instrument=instrument).values("request_id"),
+        )
+        count = 0
+        for locked in waiting:
+            reason = f"{instrument.name} is under maintenance."
+            if locked.items.count() > 1:
+                reason += " The whole request was rejected; please request the other items again."
+            _mark_rejected(locked, staff, reason)
+            count += 1
+    return count
 
 
 def issue(issue_request, staff, condition=""):
@@ -158,6 +199,10 @@ def issue(issue_request, staff, condition=""):
         }
         for item in items:
             instrument = stock[item.instrument_id]
+            if instrument.status == Instrument.Status.MAINTENANCE:
+                raise RequestError(
+                    f"Cannot issue {locked.reference}: {instrument.name} is under maintenance."
+                )
             if instrument.quantity_available < item.quantity:
                 raise RequestError(
                     f"Cannot issue {locked.reference}: only {instrument.quantity_available} of "

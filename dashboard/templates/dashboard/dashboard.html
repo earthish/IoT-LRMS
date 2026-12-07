@@ -23,7 +23,7 @@
       <span class="text-xs font-bold uppercase tracking-wider {% if counts.overdue %}text-danger-text{% else %}text-muted{% endif %}">Overdue</span>
       <span class="text-4xl font-extrabold tracking-tight {% if counts.overdue %}text-danger-text{% else %}text-ink{% endif %}">{{ counts.overdue }}</span>
     </a>
-    <a href="{% url 'admin:inventory_instrument_changelist' %}?status__exact=maintenance" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+    <a href="{% url 'inventory:maintenance' %}" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
       <span class="text-xs font-bold uppercase tracking-wider text-muted">Under maintenance</span>
       <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.maintenance }}</span>
     </a>

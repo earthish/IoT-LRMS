@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Maintenance · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1000px] flex-col gap-8 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <div class="flex flex-col gap-3">
+    <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Lab staff</span>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Maintenance</h1>
+    <p class="m-0 text-base leading-relaxed text-body">Putting an instrument under maintenance covers all its units and rejects every pending or approved request that includes it. Items already issued are not affected.</p>
+  </div>
+
+  <form method="get" class="flex gap-2">
+    <label for="id_q" class="sr-only">Search instruments</label>
+    <input id="id_q" type="search" name="q" value="{{ query }}" placeholder="Search instruments" class="h-12 flex-1 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] text-ink">
+    <button type="submit" class="h-12 cursor-pointer rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-ink">Search</button>
+  </form>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-2xl font-extrabold tracking-tight">Under maintenance ({{ broken|length }})</h2>
+    {% for instrument in broken %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
+      <a href="{% url 'inventory:detail' instrument.pk %}" class="font-semibold text-ink no-underline hover:text-accent">{{ instrument.name }}</a>
+      <form method="post" action="{% url 'inventory:maintenance_end' instrument.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-semibold text-paper">Mark available</button>
+      </form>
+    </div>
+    {% empty %}
+    <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-6 text-body">Nothing is under maintenance.</p>
+    {% endfor %}
+  </section>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-2xl font-extrabold tracking-tight">Other instruments</h2>
+    {% for instrument in page.object_list %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
+      <div class="flex flex-col gap-1">
+        <a href="{% url 'inventory:detail' instrument.pk %}" class="font-semibold text-ink no-underline hover:text-accent">{{ instrument.name }}</a>
+        <span class="text-sm text-muted">{{ instrument.get_status_display }} · {{ instrument.quantity_available }} of {{ instrument.quantity_total }} in stock</span>
+        {% if instrument.waiting %}<span class="text-sm font-semibold text-warn-text">{{ instrument.waiting }} waiting request{{ instrument.waiting|pluralize }} will be rejected</span>{% endif %}
+      </div>
+      <form method="post" action="{% url 'inventory:maintenance_start' instrument.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="h-11 cursor-pointer rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-ink hover:bg-surface">Put under maintenance</button>
+      </form>
+    </div>
+    {% empty %}
+    <p class="m-0 text-body">No instruments found.</p>
+    {% endfor %}
+
+    {% if page.paginator.num_pages > 1 %}
+    <nav aria-label="Pages" class="flex items-center justify-center gap-3">
+      {% if page.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">← Previous</a>{% endif %}
+      <span class="text-sm text-body">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a href="?q={{ query|urlencode }}&page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">Next →</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

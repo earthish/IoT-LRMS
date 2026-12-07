@@ -7,7 +7,10 @@ easy to read and explain.
 
 from collections import namedtuple
 
+from django.db import transaction
 from django.db.models import Q
+
+from issue_requests.services import reject_for_maintenance
 
 from .models import Instrument
 
@@ -95,3 +98,23 @@ def search_instruments(query="", category_id=None, availability="", sort="name")
     elif sort == "scarce":
         results.sort(key=_fill_ratio)
     return results
+
+
+def start_maintenance(instrument, staff):
+    """Put an instrument under maintenance and reject the requests waiting for it.
+
+    Returns how many requests were rejected. Both changes happen together or not
+    at all. Requests are locked before the instrument, the same order issue()
+    uses, so the two cannot deadlock.
+    """
+    with transaction.atomic():
+        rejected = reject_for_maintenance(instrument, staff)
+        instrument.status = Instrument.Status.MAINTENANCE
+        instrument.save(update_fields=["status"])
+    return rejected
+
+
+def end_maintenance(instrument):
+    """Make it available again. Rejected requests stay rejected."""
+    instrument.status = Instrument.Status.AVAILABLE
+    instrument.save(update_fields=["status"])

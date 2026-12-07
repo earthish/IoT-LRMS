@@ -31,7 +31,7 @@ class IssueRequestAdmin(admin.ModelAdmin):
     # and is logged.
     readonly_fields = (
         "user", "purpose", "course_or_project", "duration_days", "status",
-        "requested_at", "reviewed_by", "reviewed_at", "issued_at", "due_at", "returned_at",
+        "requested_at", "reviewed_by", "reviewed_at", "rejection_reason", "issued_at", "due_at", "returned_at",
     )
 
     def get_queryset(self, request):
