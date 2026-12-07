@@ -1,5 +1,3 @@
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
@@ -7,11 +5,8 @@ from rest_framework.views import APIView
 from . import services
 from .serializers import SuggestRequestSerializer
 
-
-@login_required
-def page(request):
-    """The page with the "Seek guidance" button. Any signed-in user may open it."""
-    return render(request, "socrates/socrates.html")
+# There is no page view: the chat window is socrates/templates/socrates/_widget.html,
+# included from base.html on every page for signed-in users.
 
 
 class SuggestThrottle(UserRateThrottle):

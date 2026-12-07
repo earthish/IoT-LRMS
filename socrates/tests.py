@@ -43,7 +43,7 @@ class LLMWrapperTests(TestCase):
     def test_fake_provider_needs_no_key_or_network(self):
         with override_settings(LLM_PROVIDER="fake", LLM_API_KEY=""):
             text = llm.generate_suggestion("sys", "user")
-        self.assertIn("sample answer", text)
+        self.assertIn("Sample answer", text)
 
     def test_unknown_provider_is_an_error(self):
         with override_settings(LLM_PROVIDER="nope"):
@@ -246,23 +246,43 @@ class ApiTests(SocratesTestBase):
         self.assertEqual(self.client.get(API_URL).status_code, 405)
 
 
-class PageTests(SocratesTestBase):
-    def test_signed_out_visitor_is_sent_to_login(self):
-        response = self.client.get(reverse("socrates:page"))
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/accounts/login/", response["Location"])
+class ChatWindowTests(SocratesTestBase):
+    """The chat window is part of every page for signed-in users (see _widget.html)."""
 
-    def test_page_shows_the_button_and_the_privacy_notice(self):
+    PAGES = ("home", "inventory:list")
+
+    def test_signed_in_users_get_the_chat_window_on_every_page(self):
         self.client.force_login(self.student)
-        response = self.client.get(reverse("socrates:page"))
-        self.assertContains(response, "Seek guidance")
-        self.assertContains(response, "Do not include personal details")
-        self.assertContains(response, API_URL)
+        for name in self.PAGES:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, "Unsure about what to do?")
+                self.assertContains(response, "Chat with Socrates")
+                self.assertContains(response, "Surprise me")
+                self.assertContains(response, API_URL)
+                self.assertContains(response, "Do not include personal details")
 
-    def test_navbar_link_is_shown_to_signed_in_users(self):
+    def test_signed_out_visitors_do_not_get_it(self):
+        response = self.client.get("/accounts/login/")
+        self.assertNotContains(response, "Unsure about what to do?")
+        self.assertNotContains(response, API_URL)
+
+    def test_there_is_no_separate_socrates_page(self):
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get("/socrates/").status_code, 404)
+
+    def test_no_template_comment_leaks_onto_any_page(self):
+        # A {# #} comment that spans several lines is printed as text instead.
+        self.client.force_login(self.student)
+        for name in self.PAGES:
+            with self.subTest(page=name):
+                self.assertNotContains(self.client.get(reverse(name)), "{#")
+
+    def test_navbar_has_no_socrates_link(self):
         self.client.force_login(self.student)
         response = self.client.get(reverse("home"))
-        self.assertContains(response, f'href="{reverse("socrates:page")}"')
+        navbar = response.content.decode().split("</header>")[0]
+        self.assertNotIn("Socrates", navbar)
 
 
 class AdminRecordTests(SocratesTestBase):

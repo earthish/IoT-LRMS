@@ -26,15 +26,14 @@ class LLMError(Exception):
 def _fake(system_prompt, user_prompt):
     """A fixed answer in Socrates' voice, so the page works without an API key."""
     return (
-        "1. The Quiet Sentinel\n"
-        "A motion sensor wakes a small board that sounds a buzzer when someone "
-        "enters the room. Wire the sensor to one input pin and the buzzer to one "
-        "output pin, then write ten lines of code.\n\n"
-        "2. The Honest Thermometer\n"
-        "A temperature and humidity sensor reports the room's air to your laptop "
-        "every few seconds. It teaches how a sensor speaks to a board.\n\n"
-        "What would you like to measure first?\n\n"
-        "(This is a sample answer. Set LLM_PROVIDER=gemini in .env for real ones.)"
+        "Welcome, seeker. Not knowing is where every good project begins. Two "
+        "paths for you:\n\n"
+        "1. The Quiet Sentinel: a motion sensor tells a small board when someone "
+        "walks in, and a buzzer beeps. You will hear it the moment you wave a hand.\n"
+        "2. The Honest Thermometer: a temperature sensor sends the room's warmth to "
+        "your laptop, so you can watch the number change when you breathe on it.\n\n"
+        "Which one makes you curious?\n\n"
+        "(Sample answer. Set LLM_PROVIDER=gemini in .env for real ones.)"
     )
 
 

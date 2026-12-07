@@ -156,12 +156,12 @@ A "monk/Socrates" style persona that suggests what can be built with the compone
 - This is the one place DRF is used. Endpoint: `POST /api/socrates/suggest/` (authenticated, session-based). Optional body field `context` (one line from the student, max 200 characters). Called from a template via `fetch()` so the suggestion can appear without a full page reload.
 - Query instruments with `status="available"` (and `quantity_available > 0`), build a compact comma-separated list, and send it to the LLM.
 - Put the LLM call in `socrates/llm.py` behind a single function, e.g. `generate_suggestion(system_prompt, user_prompt) -> str`. Read the provider, model name, and API key from environment variables so the provider can be changed without touching the views.
-- System prompt: a calm, slightly cryptic lab monk. Suggest 2-3 project ideas buildable this week using only the listed components. 2-3 sentences each, practical and specific. The tone carries the personality; the technical content must stay accurate and must not assume components that are not in the list.
+- System prompt: a calm, slightly cryptic lab monk. The reply is one friendly chat message for a beginner: a warm opening line that answers what the student said, then 2 project ideas buildable this week using only the listed components (1-2 plain sentences each: what it does, which parts, what they will see), under about 110 words in total, ending with one short question. The tone carries the personality; the technical content must stay accurate and must not assume components that are not in the list.
 - Treat the student's `context` text as untrusted input. Keep it in the user message only, never in the system prompt.
 - Rate-limit per user (for example 5 requests per hour) using DRF throttling, and cache results briefly per unique inventory state.
 - Set a request timeout. On any failure, return a friendly fallback message ("Socrates is meditating. Try again shortly.") with a 200 status and log the error server-side.
 - Save each suggestion to `SocratesSuggestion`.
-- Socrates needs its own page on the site (`/socrates/`) that calls the endpoint.
+- The interface is a chat window, not a separate page. A floating monk button at the bottom right of every page for signed-in users ("Unsure about what to do?") opens it, and each message calls the endpoint. It is not in the navbar. Each message is a fresh question; the server does not keep a conversation.
 - Provider: Google Gemini through its HTTPS API using `requests` (no new dependency). Model: `gemini-3.5-flash-lite`, set in `.env`. Free-tier prompts are used by Google to improve its products, so the page warns students not to type personal details, and the prompt contains only the component list and the optional one-line context.
 - Full plan, decisions and test list: `docs/socrates-plan.md`.
 

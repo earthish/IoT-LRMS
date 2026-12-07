@@ -8,7 +8,7 @@ Written on 2026-12-02 so the work can continue on another machine. Read `CLAUDE.
 
 ## What it is
 
-A page on the site where a student presses a button and gets 2-3 project ideas that can be built this week from the components currently in stock. It is a calm, slightly cryptic lab sage in the style of Socrates.
+A small chat window on the site where a student asks for project ideas and gets 2 short ones that can be built this week from the components currently in stock. It is a calm, slightly cryptic lab sage in the style of Socrates.
 
 **Why the name:** it was first called "Oracle" (in CLAUDE.md and the mid-term report). That was renamed because people would link it to the Oracle database company. Everything now says Socrates.
 
@@ -17,7 +17,7 @@ A page on the site where a student presses a button and gets 2-3 project ideas t
 | App folder | `socrates/` |
 | Model | `SocratesSuggestion` |
 | API endpoint | `POST /api/socrates/suggest/` |
-| Page | `/socrates/`, headed "Ask Socrates", with a navbar link |
+| Interface | A chat window, not a separate page. A floating monk button at the bottom right of every page for signed-in users, captioned "Unsure about what to do?", floats with a pulsing ring and opens the window. Not in the navbar. Messages appear as bubbles, with a "Surprise me" shortcut and a typing indicator. Each message is a fresh question (the server keeps no conversation), and the window resets when you move to another page |
 | Fallback message | "Socrates is meditating. Try again shortly." |
 
 ## Decisions already made
@@ -59,7 +59,7 @@ LLM_TIMEOUT=20           # seconds
 - Save a `SocratesSuggestion` row for every successful answer, including cache hits (it records who asked).
 - The student's `context` (optional, one line, max 200 characters) goes **only in the user message**, never the system prompt. Treat it as untrusted.
 
-**Persona and prompt rules** (from CLAUDE.md): calm, slightly cryptic. 2-3 project ideas buildable this week using **only** the listed components, 2-3 sentences each, practical and specific. The tone carries the personality; the technical content must be accurate and must not assume components that are not listed.
+**Persona and prompt rules** (from CLAUDE.md): calm, slightly cryptic. Replies are short but **conversational and clear to a beginner** (they are chat messages): one warm opening line that answers what the student said (reassure them if they are unsure), then exactly 2 project ideas buildable this week using **only** the listed components, each with 1-2 plain sentences saying what it does, which parts it uses and what they will see happen, under about 110 words in total, ending with one short question. History: the first version asked for 2-3 ideas of 2-3 sentences each (too long); the second cut it to one sentence each under 70 words, which read like terse labels and ignored what the student wrote. The student's text is sent as "The student's message". The tone carries the personality; the technical content must be accurate and must not assume components that are not listed.
 
 ## Files to create or change
 
@@ -69,12 +69,12 @@ New app `socrates/`:
 - `llm.py`: `generate_suggestion(system_prompt, user_prompt) -> str`. Reads `LLM_PROVIDER` / `LLM_MODEL` / `LLM_API_KEY` / `LLM_TIMEOUT`. Providers: `gemini` and `fake`. Raises on failure; the service layer turns that into the fallback.
 - `services.py`: build the component list, build the two prompts, cache, call `llm`, fallback, save the row.
 - `serializers.py`: a small DRF serializer that validates `context` (max 200 characters, single line). DRF is allowed here and only here.
-- `views.py`: the page view (login required) and the DRF API view (session auth, `IsAuthenticated`, throttle).
-- `urls.py` for the page and `api_urls.py` for the endpoint.
-- `templates/socrates/socrates.html`: button, optional context box, result area filled by `fetch()` (send the CSRF token), the privacy notice, a loading state, and friendly error text.
+- `views.py`: the DRF API view (session auth, `IsAuthenticated`, throttle). There is no page view.
+- `api_urls.py` for the endpoint.
+- `templates/socrates/_widget.html`: the whole chat interface (monk button, chat window, bubbles, typing indicator, privacy notice, and the small script that calls the endpoint with `fetch()` and the CSRF token). It is included from `templates/base.html`.
 - `tests.py`.
 
-Shared files (keep edits small): `iot_lrms/settings.py` (add `'socrates'`, `REST_FRAMEWORK` throttle rate for a `socrates` scope, and the `LLM_*` settings), `iot_lrms/urls.py` (`path('socrates/', ...)` and `path('api/socrates/', ...)`), `templates/partials/navbar.html` (a link for logged-in users), `.env.example`.
+Shared files (keep edits small): `iot_lrms/settings.py` (add `'socrates'`, `REST_FRAMEWORK` throttle rate for a `socrates` scope, and the `LLM_*` settings), `iot_lrms/urls.py` (`path('api/socrates/', ...)`), `templates/base.html` (includes the floating button `socrates/_widget.html`), `static/src/input.css` (its animations), `.env.example`.
 
 After the templates are done, rebuild the CSS (see "Working rules") and update the status row for `socrates` in `CLAUDE.md`.
 
@@ -116,6 +116,7 @@ The answer text is in `candidates[0].content.parts[0].text`. This is written fro
 
 ## Not yet confirmed
 
-- **Persona touch:** each answer ends with one short question to the student, such as "What would you measure first?". It is one sentence in `SYSTEM_PROMPT` in `socrates/services.py` ("End with one short question..."); delete it if not wanted.
+- **Persona touch:** each answer ends with one very short question to the student, such as "What will you measure first?". It is one sentence in `SYSTEM_PROMPT` in `socrates/services.py`; delete it if not wanted.
+- **Not tried in a browser by the author:** the chat window (open/close, bubbles, typing dots, the animations) was built and its server side tested, but its JavaScript has not been exercised by an automated test.
 - Final wording of the privacy notice.
 - The report (LaTeX, kept in Overleaf and not in Git) still says "Oracle" in several chapters. Update it to "Socrates" when this feature is finished.
