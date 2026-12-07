@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, render
 from issue_requests import basket
 from issue_requests.models import IssueRequest, IssueRequestItem
 from issue_requests.services import request_blocker
+from users.permissions import is_faculty
 
 from . import services
 from .models import Category, Instrument
@@ -89,6 +90,7 @@ def instrument_list(request):
         "category_chips": category_chips,
         "availability_chips": availability_chips,
         "total_count": Instrument.objects.count(),
+        "can_manage": is_faculty(request.user),
         "has_filters": bool(query or category_id or availability),
         "previous_url": _build_url(current, page=page.previous_page_number())
         if page.has_previous()
@@ -112,6 +114,7 @@ def instrument_detail(request, pk):
     ).exists()
     context = {
         "instrument": instrument,
+        "can_manage": is_faculty(request.user),
         "request_blocker": request_blocker(request.user, instrument),
         "open_request_exists": already_open,
         "basket_quantity": basket.quantity_of(request, instrument.pk),

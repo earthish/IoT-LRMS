@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}Add instrument{% else %}Edit instrument{% endif %} · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-2xl flex-col gap-6 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <a href="{% if is_new %}{% url 'inventory:list' %}{% else %}{% url 'inventory:detail' instrument_id %}{% endif %}" class="text-sm font-semibold">← Back</a>
+  <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold tracking-tighter">{% if is_new %}Add instrument{% else %}Edit instrument{% endif %}</h1>
+
+  {% if on_loan %}
+  <p class="m-0 rounded-xl bg-warn-bg px-4 py-3 text-sm font-semibold text-warn-text">{{ on_loan }} unit{{ on_loan|pluralize }} currently issued. Do not count {{ on_loan|pluralize:"it,them" }} as available.</p>
+  {% endif %}
+
+  <form method="post" novalidate class="flex flex-col gap-5 rounded-card border border-line bg-white p-6">
+    {% csrf_token %}
+    <input type="hidden" name="seen" value="{{ seen }}">
+    {{ form.non_field_errors }}
+
+    {% for field in form %}
+    <div class="flex flex-col gap-2">
+      <label for="{{ field.id_for_label }}" class="text-sm font-bold">{{ field.label }}</label>
+      {{ field }}
+      {% include "issue_requests/_field_error.html" %}
+    </div>
+    {% endfor %}
+
+    <p class="m-0 text-sm text-muted">Setting the status to "Under maintenance" rejects every pending or approved request for this instrument. New categories are added in the admin.</p>
+    <button type="submit" class="h-12 cursor-pointer self-start rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">Save</button>
+  </form>
+</div>
+{% endblock %}

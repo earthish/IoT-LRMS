@@ -10,6 +10,10 @@
     Back to inventory
   </a>
 
+  {% if can_manage %}
+  <a href="{% url 'inventory:edit' instrument.pk %}" class="inline-flex min-h-11 items-center self-start rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-ink no-underline">Edit instrument</a>
+  {% endif %}
+
   <div class="flex flex-wrap overflow-hidden rounded-3xl border border-line bg-white">
     <div class="photo-placeholder flex min-h-72 flex-[1_1_320px] items-center justify-center">
       <span class="flex flex-col items-center gap-2 text-accent">

@@ -15,7 +15,7 @@ ignores row locks; PostgreSQL, which we will deploy on, enforces them.)
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from inventory.models import Instrument
@@ -112,6 +112,14 @@ def waiting_counts():
         .annotate(total=Count("id"))
     )
     return {row["instrument_id"]: row["total"] for row in rows}
+
+
+def units_on_loan(instrument):
+    """How many units of this instrument are issued and not yet returned."""
+    total = IssueRequestItem.objects.filter(
+        instrument=instrument, request__status=IssueRequest.Status.ISSUED
+    ).aggregate(total=Sum("quantity"))["total"]
+    return total or 0
 
 
 # ------------------------------------------------------------ staff actions

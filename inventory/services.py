@@ -118,3 +118,39 @@ def end_maintenance(instrument):
     """Make it available again. Rejected requests stay rejected."""
     instrument.status = Instrument.Status.AVAILABLE
     instrument.save(update_fields=["status"])
+
+
+class StockChanged(Exception):
+    """The instrument changed while someone had the edit form open."""
+
+
+def edit_token(instrument):
+    """The values that other actions (issue, return, maintenance) can change.
+
+    The edit form remembers them from when the page was opened.
+    """
+    return f"{instrument.status}:{instrument.quantity_available}"
+
+
+def save_instrument(form, staff, seen_token=""):
+    """Save the add/edit form. Returns how many waiting requests were rejected.
+
+    Editing: refuse if stock or status changed since the page was opened,
+    otherwise the old numbers on screen would overwrite the new ones. Setting
+    "under maintenance" follows the same rule as the maintenance page.
+    """
+    instrument = form.instance
+    rejected = 0
+    with transaction.atomic():
+        if instrument.pk:
+            # Requests are locked before the instrument, the same order as issue().
+            if (
+                "status" in form.changed_data
+                and instrument.status == Instrument.Status.MAINTENANCE
+            ):
+                rejected = reject_for_maintenance(instrument, staff)
+            current = Instrument.objects.select_for_update().get(pk=instrument.pk)
+            if edit_token(current) != seen_token:
+                raise StockChanged  # leaving the block undoes the rejections too
+        form.save()
+    return rejected
