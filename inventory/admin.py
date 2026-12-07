@@ -1,5 +1,7 @@
 from django.contrib import admin
 
+from issue_requests.services import reject_for_maintenance
+
 from users.permissions import is_faculty, is_lab_assistant_or_above
 
 from .models import Category, Instrument
@@ -37,8 +39,9 @@ class InstrumentAdmin(admin.ModelAdmin):
         "quantity_available",
         "quantity_total",
         "is_bookable",
+        "is_retired",
     )
-    list_filter = ("status", "category", "is_bookable")
+    list_filter = ("status", "category", "is_bookable", "is_retired")
     search_fields = ("name", "description")
     list_select_related = ("category",)
 
@@ -59,9 +62,24 @@ class InstrumentAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return is_faculty(request.user)
 
+    def save_model(self, request, obj, form, change):
+        # Same rule as the site's maintenance page: setting "under maintenance"
+        # here also rejects the requests still waiting for this instrument.
+        if (
+            change
+            and "status" in form.changed_data
+            and obj.status == Instrument.Status.MAINTENANCE
+        ):
+            rejected = reject_for_maintenance(obj, request.user)
+            if rejected:
+                self.message_user(request, f"{rejected} waiting request(s) rejected.")
+        super().save_model(request, obj, form, change)
+
     def get_readonly_fields(self, request, obj=None):
+        # Retiring and restoring happen on the site, where waiting requests
+        # are handled; here the flag is only shown.
         if is_faculty(request.user):
-            return ()
+            return ("is_retired",)
         # Lab assistants: every field except status is read-only. (Read the
         # model's fields directly: get_fields() calls this method and would loop.)
         return tuple(

@@ -15,9 +15,11 @@ ignores row locks; PostgreSQL, which we will deploy on, enforces them.)
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Count, Sum
 from django.utils import timezone
 
 from inventory.models import Instrument
+from users.permissions import can_request
 
 from .models import IssueRequest, IssueRequestItem, UsageLog
 
@@ -33,6 +35,10 @@ class RequestError(Exception):
 
 def request_blocker(user, instrument, quantity=1):
     """Why this user cannot request this instrument, or None if they can."""
+    if not can_request(user):
+        return "Only students can request items."
+    if instrument.is_retired:
+        return f"{instrument.name} has been removed from the lab inventory."
     if instrument.is_bookable:
         return f"{instrument.name} is a shared resource. It is booked by time slot, not issued."
     if instrument.status != Instrument.Status.AVAILABLE:
@@ -85,6 +91,39 @@ def create_request(user, basket_items, purpose, course_or_project, duration_days
     return issue_request
 
 
+# ---------------------------------------------------------------- queries
+
+
+def overdue_requests():
+    """Requests handed over whose return date has passed, most overdue first."""
+    return (
+        IssueRequest.objects.filter(status=IssueRequest.Status.ISSUED, due_at__lt=timezone.now())
+        .select_related("user")
+        .prefetch_related("items__instrument")
+        .order_by("due_at")
+    )
+
+
+def waiting_counts():
+    """{instrument id: number of pending or approved requests that include it}."""
+    rows = (
+        IssueRequestItem.objects.filter(
+            request__status__in=[IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED]
+        )
+        .values("instrument_id")
+        .annotate(total=Count("id"))
+    )
+    return {row["instrument_id"]: row["total"] for row in rows}
+
+
+def units_on_loan(instrument):
+    """How many units of this instrument are issued and not yet returned."""
+    total = IssueRequestItem.objects.filter(
+        instrument=instrument, request__status=IssueRequest.Status.ISSUED
+    ).aggregate(total=Sum("quantity"))["total"]
+    return total or 0
+
+
 # ------------------------------------------------------------ staff actions
 
 
@@ -115,19 +154,51 @@ def approve(issue_request, staff):
     return locked
 
 
+def _mark_rejected(locked, staff, reason):
+    """Shared by both kinds of rejection. `locked` is already row-locked."""
+    locked.status = IssueRequest.Status.REJECTED
+    locked.reviewed_by = staff
+    locked.reviewed_at = timezone.now()
+    locked.rejection_reason = reason
+    locked.save()
+    note = f"{locked.reference} rejected by {staff.email}"
+    _log_all_items(locked, UsageLog.Action.REJECTED, f"{note}: {reason}" if reason else note)
+
+
 def reject(issue_request, staff, reason=""):
     with transaction.atomic():
         locked = _lock_request(issue_request, IssueRequest.Status.PENDING)
-        locked.status = IssueRequest.Status.REJECTED
-        locked.reviewed_by = staff
-        locked.reviewed_at = timezone.now()
-        locked.save()
-        note = f"{locked.reference} rejected by {staff.email}"
-        _log_all_items(locked, UsageLog.Action.REJECTED, f"{note}: {reason}" if reason else note)
+        _mark_rejected(locked, staff, reason)
     return locked
 
 
-def issue(issue_request, staff):
+def reject_for_maintenance(instrument, staff):
+    return reject_waiting_requests(instrument, staff, f"{instrument.name} is under maintenance.")
+
+
+def reject_waiting_requests(instrument, staff, why):
+    """Reject every request still waiting for this instrument. Returns how many.
+
+    "Waiting" means pending or approved: nothing has been handed over yet.
+    Issued requests are left alone. The whole request is rejected, including
+    any other items in it, because a request is always handled as one.
+    """
+    with transaction.atomic():
+        waiting = IssueRequest.objects.select_for_update().filter(
+            status__in=[IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED],
+            pk__in=IssueRequestItem.objects.filter(instrument=instrument).values("request_id"),
+        )
+        count = 0
+        for locked in waiting:
+            reason = why
+            if locked.items.count() > 1:
+                reason += " The whole request was rejected; please request the other items again."
+            _mark_rejected(locked, staff, reason)
+            count += 1
+    return count
+
+
+def issue(issue_request, staff, condition=""):
     """Hand the items over: take the units out of stock and set the due date.
 
     All or nothing: if any item has too few units left, nothing changes.
@@ -145,6 +216,14 @@ def issue(issue_request, staff):
         }
         for item in items:
             instrument = stock[item.instrument_id]
+            if instrument.is_retired:
+                raise RequestError(
+                    f"Cannot issue {locked.reference}: {instrument.name} has been removed."
+                )
+            if instrument.status == Instrument.Status.MAINTENANCE:
+                raise RequestError(
+                    f"Cannot issue {locked.reference}: {instrument.name} is under maintenance."
+                )
             if instrument.quantity_available < item.quantity:
                 raise RequestError(
                     f"Cannot issue {locked.reference}: only {instrument.quantity_available} of "
@@ -159,12 +238,15 @@ def issue(issue_request, staff):
         locked.status = IssueRequest.Status.ISSUED
         locked.issued_at = now
         locked.due_at = now + timedelta(days=locked.duration_days)
+        # An empty box keeps any note that was typed earlier in the admin.
+        if condition:
+            locked.condition_on_issue = condition
         locked.save()
         _log_all_items(locked, UsageLog.Action.ISSUED, f"{locked.reference} issued by {staff.email}")
     return locked
 
 
-def mark_returned(issue_request, staff):
+def mark_returned(issue_request, staff, condition=""):
     """Take the items back: put the units back in stock."""
     with transaction.atomic():
         locked = _lock_request(issue_request, IssueRequest.Status.ISSUED)
@@ -185,6 +267,8 @@ def mark_returned(issue_request, staff):
 
         locked.status = IssueRequest.Status.RETURNED
         locked.returned_at = timezone.now()
+        if condition:
+            locked.condition_on_return = condition
         locked.save()
         _log_all_items(locked, UsageLog.Action.RETURNED, f"{locked.reference} returned, received by {staff.email}")
     return locked

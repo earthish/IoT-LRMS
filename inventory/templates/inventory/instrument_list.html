@@ -8,6 +8,10 @@
     <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Inventory</span>
     <h1 class="m-0 text-[clamp(34px,4.6vw,52px)] font-extrabold leading-[1.05] tracking-tighter">Find the parts for your build.</h1>
     <p class="m-0 text-[17px] leading-relaxed text-body">Browse everything the lab lends out.</p>
+    {% if can_manage %}
+    <a href="{% url 'inventory:add' %}" class="inline-flex min-h-11 items-center self-start rounded-full bg-accent px-5 text-sm font-semibold text-paper no-underline hover:text-paper">Add instrument</a>
+    <a href="{% url 'inventory:retired' %}" class="self-start text-sm font-semibold">Show retired instruments</a>
+    {% endif %}
   </div>
 
   {# Search and sort. The category/availability chips below are links; the form keeps their choice in hidden fields. #}

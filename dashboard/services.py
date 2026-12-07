@@ -7,44 +7,29 @@ on its own.
 
 from datetime import date
 
-from django.db.models import Count, F, Sum
+from django.db.models import Count, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from inventory.models import Instrument
+from inventory.services import is_low_stock
 from issue_requests.models import IssueRequest, IssueRequestItem, UsageLog
-
-# An instrument counts as "low" when 20% or less of its units are left.
-LOW_STOCK_DIVISOR = 5
-
-
-def overdue_requests():
-    """Requests handed over whose return date has passed, most overdue first."""
-    return (
-        IssueRequest.objects.filter(
-            status=IssueRequest.Status.ISSUED, due_at__lt=timezone.now()
-        )
-        .select_related("user")
-        .prefetch_related("items__instrument")
-        .order_by("due_at")
-    )
+from issue_requests.services import overdue_requests
 
 
 def low_stock_instruments():
     """Issuable instruments that are out of stock or nearly so.
 
     Shared resources (is_bookable) are skipped: they are booked by time slot,
-    so a unit count says nothing about them.
+    so a unit count says nothing about them. The rule itself lives in
+    inventory/services.py.
     """
-    # quantity_available <= total / 5 is the same as "20% or less is left".
-    return (
-        Instrument.objects.filter(
-            is_bookable=False,
-            quantity_available__lte=F("quantity_total") / LOW_STOCK_DIVISOR,
-        )
+    instruments = (
+        Instrument.objects.filter(is_bookable=False, is_retired=False)
         .select_related("category")
         .order_by("quantity_available", "name")
     )
+    return [i for i in instruments if is_low_stock(i)]
 
 
 def summary_counts(overdue, low_stock):
@@ -54,7 +39,7 @@ def summary_counts(overdue, low_stock):
         "issued": IssueRequest.objects.filter(status=IssueRequest.Status.ISSUED).count(),
         "overdue": len(overdue),
         "maintenance": Instrument.objects.filter(
-            status=Instrument.Status.MAINTENANCE
+            status=Instrument.Status.MAINTENANCE, is_retired=False
         ).count(),
         "low_stock": len(low_stock),
     }

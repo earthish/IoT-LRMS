@@ -11,19 +11,19 @@
 
   {# ---- Summary tiles. Each tile with an admin page links to it. ---- #}
   <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-    <a href="{% url 'admin:issue_requests_issuerequest_changelist' %}?status__exact=pending" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+    <a href="{% url 'issue_requests:manage_list' %}?status=pending" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
       <span class="text-xs font-bold uppercase tracking-wider text-muted">Pending requests</span>
       <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.pending }}</span>
     </a>
-    <a href="{% url 'admin:issue_requests_issuerequest_changelist' %}?status__exact=issued" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+    <a href="{% url 'issue_requests:manage_list' %}?status=issued" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
       <span class="text-xs font-bold uppercase tracking-wider text-muted">Currently issued</span>
       <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.issued }}</span>
     </a>
-    <div class="flex flex-col gap-1 rounded-card border border-line p-5 {% if counts.overdue %}bg-danger-bg{% else %}bg-white{% endif %}">
+    <a href="{% url 'issue_requests:manage_list' %}?status=overdue" class="flex flex-col gap-1 rounded-card border border-line p-5 no-underline hover:border-accent {% if counts.overdue %}bg-danger-bg{% else %}bg-white{% endif %}">
       <span class="text-xs font-bold uppercase tracking-wider {% if counts.overdue %}text-danger-text{% else %}text-muted{% endif %}">Overdue</span>
       <span class="text-4xl font-extrabold tracking-tight {% if counts.overdue %}text-danger-text{% else %}text-ink{% endif %}">{{ counts.overdue }}</span>
-    </div>
-    <a href="{% url 'admin:inventory_instrument_changelist' %}?status__exact=maintenance" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
+    </a>
+    <a href="{% url 'inventory:maintenance' %}" class="flex flex-col gap-1 rounded-card border border-line bg-white p-5 no-underline hover:border-accent">
       <span class="text-xs font-bold uppercase tracking-wider text-muted">Under maintenance</span>
       <span class="text-4xl font-extrabold tracking-tight text-ink">{{ counts.maintenance }}</span>
     </a>
@@ -49,7 +49,7 @@
         <div class="flex items-center gap-4 text-sm">
           <span class="text-body">Due {{ issue_request.due_at|date:"j M Y" }}</span>
           <span class="rounded-full bg-danger-bg px-2.5 py-1 text-xs font-bold text-danger-text">{{ issue_request.due_at|timesince }} late</span>
-          <a href="{% url 'admin:issue_requests_issuerequest_change' issue_request.pk %}" class="font-semibold text-accent">Open</a>
+          <a href="{% url 'issue_requests:manage_detail' issue_request.pk %}" class="font-semibold text-accent">Open</a>
         </div>
       </li>
       {% endfor %}

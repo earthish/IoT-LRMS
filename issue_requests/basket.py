@@ -48,9 +48,13 @@ def count(request):
 def get_items(request):
     """List of (instrument, quantity) pairs, ordered by name.
 
-    An instrument deleted since it was added is quietly left out.
+    An instrument deleted or retired since it was added is quietly left out.
     """
     contents = _read(request)
-    instruments = Instrument.objects.select_related("category").in_bulk(contents.keys())
+    instruments = (
+        Instrument.objects.filter(is_retired=False)
+        .select_related("category")
+        .in_bulk(contents.keys())
+    )
     pairs = [(instruments[pk], qty) for pk, qty in contents.items() if pk in instruments]
     return sorted(pairs, key=lambda pair: pair[0].name.lower())

@@ -10,6 +10,20 @@
     Back to inventory
   </a>
 
+  {% if instrument.is_retired %}
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-bg px-4 py-3">
+    <span class="text-sm font-semibold text-warn-text">This instrument is retired. Students and lab assistants cannot see it.</span>
+    <form method="post" action="{% url 'inventory:restore' instrument.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-semibold text-paper">Restore</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if can_manage %}
+  <a href="{% url 'inventory:edit' instrument.pk %}" class="inline-flex min-h-11 items-center self-start rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-ink no-underline">Edit instrument</a>
+  {% endif %}
+
   <div class="flex flex-wrap overflow-hidden rounded-3xl border border-line bg-white">
     <div class="photo-placeholder flex min-h-72 flex-[1_1_320px] items-center justify-center">
       <span class="flex flex-col items-center gap-2 text-accent">
@@ -33,7 +47,7 @@
         {% include "inventory/_bar.html" %}
       </div>
 
-      {% include "issue_requests/_add_to_basket.html" %}
+      {% if can_request %}{% include "issue_requests/_add_to_basket.html" %}{% endif %}
 
       {% if item.is_bookable %}
       <p class="m-0 inline-flex items-center gap-2 self-start rounded-full bg-sky-pale px-3.5 py-2 text-sm font-semibold text-deep">

@@ -39,13 +39,13 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 |---|---|---|---|
 | `users` | Done | - | - |
 | `inventory` | Done, except image, datasheet and QR code | - | to be decided |
-| `issue_requests` | Workflow done. Not built: cancel a pending request, show the student the rejection reason, partial issue/return (details to be decided) | - | to be decided |
-| Staff pages | Not started | `inventory`, `issue_requests` (both merged) | to be decided |
+| `issue_requests` | Workflow done. Not built: cancel a pending request, partial issue/return (details to be decided) | - | to be decided |
+| Staff pages | Done, except image and datasheet on the instrument form. Request list and request page, maintenance page, add/edit and delete/retire instruments | `inventory`, `issue_requests` (both merged) | anjalii1312 |
 | Move to PostgreSQL | Not started | - | to be decided |
 | `bookings` | Not started | PostgreSQL | to be decided |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
 | `socrates` | Done. A floating sage button opens a chat window on every page for signed-in users. Real answers from Gemini (`gemini-3.5-flash-lite`), or sample answers with `LLM_PROVIDER=fake` (the default, no key needed). Each message is a fresh question; it does not remember the conversation. Details: `docs/socrates-plan.md` | `inventory` (merged) | Prithvish |
-| `dashboard` | First version done. One fix left: use the shared low-stock rule. Booking statistics not built | `bookings` for booking statistics | to be decided |
+| `dashboard` | First version done. Booking statistics not built | `bookings` for booking statistics | to be decided |
 | Deployment | Not started | the features above | to be decided |
 
 Work on one feature at a time and stop when it is complete, so the developer can review the diff, run it, and commit.
@@ -82,8 +82,10 @@ Work on one feature at a time and stop when it is complete, so the developer can
 Use a custom user model from the very first migration (`AUTH_USER_MODEL = "users.User"`), with a `role` field:
 
 - `student`: browse instruments, create issue requests, book slots, view own history
-- `lab_assistant`: everything a student can do, plus approve/reject requests and mark instruments returned or under maintenance, and view the dashboard
-- `faculty`: everything a lab assistant can do, plus manage inventory and export reports (export is planned later)
+- `lab_assistant`: browse instruments, approve/reject requests, mark instruments returned or under maintenance, and view the dashboard
+- `faculty`: everything a lab assistant can do, plus manage inventory (add, edit, delete/retire, restore) and export reports (export is planned later)
+
+Only students borrow items: lab assistants and faculty (including superusers with the faculty role) have no request basket or "My requests" page. Use `can_request()` in `users/permissions.py`. Whether staff can book time slots is to be decided when planning `bookings`.
 
 Enforce permissions in the Django views themselves, using the checks in `users/permissions.py` at the top of each view — not only by hiding buttons in the template. New users default to `student`. Only a superuser or faculty can change roles (via Django admin).
 
@@ -97,6 +99,7 @@ Instrument
   name, category, description, image, datasheet (optional file),
   status: available | in_use | maintenance | reserved
   is_bookable (bool)   # true for shared resources like the 3D printer -> use bookings
+  is_retired (bool)    # "deleted" but kept because it has history; hidden everywhere
   quantity_total, quantity_available   # for components with multiple units
   qr_code (generated)
 
@@ -105,6 +108,7 @@ IssueRequest            # one request = a basket of one or more instruments
   duration_days (set by the student, max 30; due_at = issued_at + duration_days),
   status: pending | approved | rejected | issued | returned
   requested_at, reviewed_by -> User (nullable), reviewed_at,
+  rejection_reason (shown to the student),
   issued_at, due_at, returned_at,
   condition_on_issue, condition_on_return
 
@@ -129,11 +133,15 @@ SocratesSuggestion
 
 **Issue request workflow.**
 1. Student adds available instruments to a basket (kept in the session), then submits it as one request (`pending`). A submitted request cannot be edited; forgotten items go in a new request. A student may have only one open (pending or approved) request per instrument.
-2. Lab assistant or faculty approves or rejects the whole request (record who and when). Approving does not reserve stock.
+2. Lab assistant or faculty approves or rejects the whole request (record who and when). Rejecting on the site needs a reason, which the student sees. Approving does not reserve stock.
 3. On issue, decrement availability for every item, set `due_at`, record condition notes. All or nothing: if any item has too few units left, nothing changes.
 4. On return, increment availability, record return condition.
 5. Every transition writes a `UsageLog` entry per item and triggers a notification (notifications are wired in when the `notifications` app is built).
 6. Wrap state changes that touch quantity in `transaction.atomic()` with `select_for_update()` so two approvals cannot over-issue the same item.
+
+**Maintenance.** Putting an instrument under maintenance (maintenance page, edit form or admin) covers all its units and rejects every pending or approved request that includes it, as a whole request, with the reason shown to the student. Issued items are not affected. It cannot be issued while under maintenance.
+
+**Removing instruments.** Faculty delete from the site. An instrument with no request or usage history is deleted for good; one with history is retired (`is_retired`) and can be restored. Removal is refused while units are issued, and waiting requests are rejected. Every new list or query of instruments must skip retired ones.
 
 **Notifications.** Send an email on request approved, request rejected, and an upcoming due date. Keep the sending logic in `notifications/` so it can be swapped out later. To be decided when planning: how early the due-date reminder is sent and which email service is used.
 
@@ -143,8 +151,9 @@ SocratesSuggestion
 
 Staff and faculty work on the site's own pages, not in Django admin.
 
-- Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance.
-- Faculty only: add and edit instruments, including image and datasheet.
+- Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance (`/inventory/maintenance/`).
+- Faculty only: add, edit, delete/retire and restore instruments. Image and datasheet are not built yet. Categories are still added in the admin.
+- Role decorators are in `users/permissions.py`: `staff_required`, `faculty_required`, `student_required`.
 - Reuse the functions in each app's `services.py`; do not repeat workflow logic in views.
 - Check the role in every view using `users/permissions.py`. Actions that change data use POST with CSRF protection.
 - Dashboard links point to these pages, not to Django admin.
@@ -154,7 +163,7 @@ Staff and faculty work on the site's own pages, not in Django admin.
 A "monk/Socrates" style persona that suggests what can be built with the components currently available.
 
 - This is the one place DRF is used. Endpoint: `POST /api/socrates/suggest/` (authenticated, session-based). Optional body field `context` (one line from the student, max 200 characters). Called from a template via `fetch()` so the suggestion can appear without a full page reload.
-- Query instruments with `status="available"` (and `quantity_available > 0`), build a compact comma-separated list, and send it to the LLM.
+- Query instruments with `status="available"` (and `quantity_available > 0`, not retired), build a compact comma-separated list, and send it to the LLM.
 - Put the LLM call in `socrates/llm.py` behind a single function, e.g. `generate_suggestion(system_prompt, user_prompt) -> str`. Read the provider, model name, and API key from environment variables so the provider can be changed without touching the views.
 - System prompt: a calm, slightly cryptic lab monk. The reply is one friendly chat message for a beginner: a warm opening line that answers what the student said, then 2 project ideas buildable this week using only the listed components (1-2 plain sentences each: what it does, which parts, what they will see), under about 110 words in total, ending with one short question. The tone carries the personality; the technical content must stay accurate and must not assume components that are not in the list.
 - Treat the student's `context` text as untrusted input. Keep it in the user message only, never in the system prompt.

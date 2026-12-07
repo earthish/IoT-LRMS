@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ instrument.name }} · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-2xl flex-col gap-6 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+  <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold tracking-tighter">Delete {{ instrument.name }}?</h1>
+
+  <div class="flex flex-col gap-4 rounded-card border border-line bg-white p-6">
+    {% if on_loan %}
+    <p class="m-0 text-[15px] font-semibold text-danger-text">{{ on_loan }} unit{{ on_loan|pluralize }} still issued. It cannot be removed until everything is returned.</p>
+    {% else %}
+      {% if has_history %}
+      <p class="m-0 text-[15px]">It has request history, so it will be <strong>retired</strong>: hidden from the inventory, with past records kept. You can restore it later.</p>
+      {% else %}
+      <p class="m-0 text-[15px]">It has never been requested, so it will be <strong>deleted for good</strong>. This cannot be undone.</p>
+      {% endif %}
+      {% if waiting %}<p class="m-0 text-sm font-semibold text-warn-text">{{ waiting }} waiting request{{ waiting|pluralize }} will be rejected.</p>{% endif %}
+    {% endif %}
+
+    <div class="flex flex-wrap items-center gap-4">
+      {% if not on_loan %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="h-12 cursor-pointer rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">{% if has_history %}Retire instrument{% else %}Delete permanently{% endif %}</button>
+      </form>
+      {% endif %}
+      <a href="{% url 'inventory:detail' instrument.pk %}" class="text-sm font-semibold">Cancel</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

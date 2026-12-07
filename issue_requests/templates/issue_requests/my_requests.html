@@ -21,6 +21,10 @@
         <span class="text-sm text-muted">Requested {{ issue_request.requested_at|date:"j M Y" }}</span>
       </div>
 
+      {% if issue_request.status == 'rejected' and issue_request.rejection_reason %}
+      <p class="m-0 rounded-xl bg-danger-bg px-3.5 py-3 text-sm font-semibold text-danger-text">Reason: {{ issue_request.rejection_reason }}</p>
+      {% endif %}
+
       <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
         {% for item in issue_request.items.all %}
         <li class="flex items-baseline justify-between gap-3 border-b border-line-soft pb-1.5 text-[15px] last:border-0">
