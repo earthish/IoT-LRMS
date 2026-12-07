@@ -9,7 +9,7 @@ db.sqlite3
 design/
 
 # Tailwind standalone CLI binary (downloaded locally)
-tools/tailwindcss
+tools/
 
 # Project report (LaTeX, kept in Overleaf)
 report/
