@@ -52,10 +52,11 @@ SYSTEM_PROMPT = (
 def component_list():
     """The stock as text, e.g. "ESP32 DevKit V1 (12), DHT22 Sensor (22)".
 
-    Only instruments that staff have marked available and that have units left.
+    Only instruments that staff have marked available, that have units left and
+    that have not been retired.
     """
     instruments = Instrument.objects.filter(
-        status=Instrument.Status.AVAILABLE, quantity_available__gt=0
+        status=Instrument.Status.AVAILABLE, quantity_available__gt=0, is_retired=False
     ).order_by("name")
     return ", ".join(f"{i.name} ({i.quantity_available})" for i in instruments)
 

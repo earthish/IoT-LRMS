@@ -80,13 +80,14 @@ class ServiceTests(DashboardTestBase):
         IssueRequest.objects.filter(pk=req.pk).update(due_at=timezone.now() - timedelta(days=3))
         self.assertEqual(list(services.overdue_requests()), [])
 
-    def test_low_stock_uses_twenty_percent_and_skips_bookable(self):
+    def test_low_stock_uses_the_inventory_rule_and_skips_bookable(self):
         make_instrument("Empty", available=0, total=10)
-        make_instrument("Nearly", available=2, total=10)  # exactly 20%: counts as low
-        make_instrument("Fine", available=3, total=10)
+        make_instrument("Few", available=3, total=50)  # 3 or fewer units
+        make_instrument("Fifth", available=20, total=100)  # exactly 20%
+        make_instrument("Fine", available=21, total=100)
         make_instrument("Printer", available=0, total=1, is_bookable=True)
         names = [i.name for i in services.low_stock_instruments()]
-        self.assertEqual(names, ["Empty", "Nearly"])
+        self.assertEqual(names, ["Empty", "Few", "Fifth"])
 
     def test_summary_counts(self):
         servo = make_instrument("Servo")

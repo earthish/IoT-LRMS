@@ -40,6 +40,17 @@ AVAILABILITY_OPTIONS = {
 }
 
 
+def is_low_stock(instrument):
+    """The one low-stock rule, used by the inventory pages and the dashboard.
+
+    Also true when nothing is left. Whole numbers only (no decimals), so
+    exactly 20% counts as low.
+    """
+    available = instrument.quantity_available
+    total = instrument.quantity_total
+    return available <= LOW_STOCK_UNITS or available * 100 <= total * LOW_STOCK_PERCENT
+
+
 def get_badge(instrument):
     """The status shown on a card.
 
@@ -58,12 +69,9 @@ def get_badge(instrument):
             tones[instrument.status],
         )
 
-    available = instrument.quantity_available
-    total = instrument.quantity_total
-    if available == 0:
+    if instrument.quantity_available == 0:
         return Badge("out", "Out of stock", "idle")
-    # Whole numbers only (no decimals), so exactly 20% counts as low.
-    if available <= LOW_STOCK_UNITS or available * 100 <= total * LOW_STOCK_PERCENT:
+    if is_low_stock(instrument):
         return Badge("low", "Low stock", "warn")
     return Badge("available", "Available", "blue")
 

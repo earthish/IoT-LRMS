@@ -99,6 +99,10 @@ class LLMWrapperTests(TestCase):
 
 
 class ServiceTests(SocratesTestBase):
+    def test_component_list_skips_retired_instruments(self):
+        make_instrument("Old Sensor", is_retired=True)
+        self.assertEqual(services.component_list(), "ESP32 (8)")
+
     def test_component_list_has_only_available_items_with_stock(self):
         make_instrument("Empty", available=0)
         make_instrument("Broken", status=Instrument.Status.MAINTENANCE)
