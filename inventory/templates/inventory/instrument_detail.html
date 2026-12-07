@@ -10,6 +10,16 @@
     Back to inventory
   </a>
 
+  {% if instrument.is_retired %}
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warn-bg px-4 py-3">
+    <span class="text-sm font-semibold text-warn-text">This instrument is retired. Students and lab assistants cannot see it.</span>
+    <form method="post" action="{% url 'inventory:restore' instrument.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-semibold text-paper">Restore</button>
+    </form>
+  </div>
+  {% endif %}
+
   {% if can_manage %}
   <a href="{% url 'inventory:edit' instrument.pk %}" class="inline-flex min-h-11 items-center self-start rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-ink no-underline">Edit instrument</a>
   {% endif %}

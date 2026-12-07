@@ -10,6 +10,7 @@
     <p class="m-0 text-[17px] leading-relaxed text-body">Browse everything the lab lends out.</p>
     {% if can_manage %}
     <a href="{% url 'inventory:add' %}" class="inline-flex min-h-11 items-center self-start rounded-full bg-accent px-5 text-sm font-semibold text-paper no-underline hover:text-paper">Add instrument</a>
+    <a href="{% url 'inventory:retired' %}" class="self-start text-sm font-semibold">Show retired instruments</a>
     {% endif %}
   </div>
 

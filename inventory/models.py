@@ -37,6 +37,9 @@ class Instrument(models.Model):
     # True for shared resources (e.g. the 3D printer) that are booked by time
     # slot (see the bookings app) instead of being issued to one person.
     is_bookable = models.BooleanField(default=False)
+    # "Deleted" instruments that have history are only hidden, so past requests
+    # and usage logs still point at something.
+    is_retired = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["name"]

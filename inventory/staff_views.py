@@ -36,7 +36,7 @@ def maintenance(request):
 @staff_required
 @require_POST
 def maintenance_start(request, pk):
-    instrument = get_object_or_404(Instrument, pk=pk)
+    instrument = get_object_or_404(Instrument, pk=pk, is_retired=False)
     rejected = services.start_maintenance(instrument, request.user)
     message = f"{instrument.name} is now under maintenance."
     if rejected:
@@ -48,7 +48,7 @@ def maintenance_start(request, pk):
 @staff_required
 @require_POST
 def maintenance_end(request, pk):
-    instrument = get_object_or_404(Instrument, pk=pk)
+    instrument = get_object_or_404(Instrument, pk=pk, is_retired=False)
     # Only an instrument that is under maintenance can be brought back, so a
     # stale page cannot overwrite another status such as "reserved".
     if instrument.status == Instrument.Status.MAINTENANCE:
@@ -85,6 +85,7 @@ def _instrument_form_page(request, instrument):
     context = {
         "form": form,
         "is_new": instrument is None,
+        "is_retired": bool(instrument and instrument.is_retired),
         "instrument_id": instrument.pk if instrument else None,
         # After a validation error, keep the token from when the page was opened.
         "seen": request.POST.get("seen", token),
@@ -101,3 +102,45 @@ def instrument_add(request):
 @faculty_required
 def instrument_edit(request, pk):
     return _instrument_form_page(request, get_object_or_404(Instrument, pk=pk))
+
+
+@faculty_required
+def instrument_delete(request, pk):
+    """GET shows what will happen and asks to confirm; POST does it."""
+    instrument = get_object_or_404(Instrument, pk=pk, is_retired=False)
+    if request.method == "POST":
+        name = instrument.name
+        try:
+            was_deleted, rejected = services.delete_or_retire(instrument, request.user)
+        except services.CannotRemove as error:
+            messages.error(request, str(error))
+            return redirect("inventory:detail", pk=pk)
+        message = f"{name} deleted." if was_deleted else f"{name} retired. Its history is kept."
+        if rejected:
+            message += f" {rejected} waiting request(s) rejected."
+        messages.success(request, message)
+        return redirect("inventory:list")
+
+    context = {
+        "instrument": instrument,
+        "has_history": services.has_history(instrument),
+        "on_loan": units_on_loan(instrument),
+        "waiting": waiting_counts().get(instrument.pk, 0),
+    }
+    return render(request, "inventory/instrument_delete.html", context)
+
+
+@faculty_required
+def retired_list(request):
+    instruments = Instrument.objects.filter(is_retired=True).select_related("category")
+    page = Paginator(instruments, PAGE_SIZE).get_page(request.GET.get("page"))
+    return render(request, "inventory/retired_list.html", {"page": page})
+
+
+@faculty_required
+@require_POST
+def instrument_restore(request, pk):
+    instrument = get_object_or_404(Instrument, pk=pk, is_retired=True)
+    services.restore(instrument)
+    messages.success(request, f"{instrument.name} is back in the inventory.")
+    return redirect("inventory:detail", pk=pk)

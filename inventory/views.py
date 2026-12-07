@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from issue_requests import basket
@@ -89,7 +90,7 @@ def instrument_list(request):
         "sort_options": services.SORT_OPTIONS.items(),
         "category_chips": category_chips,
         "availability_chips": availability_chips,
-        "total_count": Instrument.objects.count(),
+        "total_count": Instrument.objects.filter(is_retired=False).count(),
         "can_manage": is_faculty(request.user),
         "has_filters": bool(query or category_id or availability),
         "previous_url": _build_url(current, page=page.previous_page_number())
@@ -105,6 +106,9 @@ def instrument_list(request):
 @login_required
 def instrument_detail(request, pk):
     instrument = get_object_or_404(Instrument.objects.select_related("category"), pk=pk)
+    # A retired instrument's page exists only for faculty, so they can restore it.
+    if instrument.is_retired and not is_faculty(request.user):
+        raise Http404
     instrument.badge = services.get_badge(instrument)
     # Can this person request it? (None means yes; otherwise the reason is shown.)
     already_open = IssueRequestItem.objects.filter(

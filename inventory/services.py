@@ -10,7 +10,11 @@ from collections import namedtuple
 from django.db import transaction
 from django.db.models import Q
 
-from issue_requests.services import reject_for_maintenance
+from issue_requests.services import (
+    reject_for_maintenance,
+    reject_waiting_requests,
+    units_on_loan,
+)
 
 from .models import Instrument
 
@@ -72,7 +76,7 @@ def _fill_ratio(instrument):
 
 def search_instruments(query="", category_id=None, availability="", sort="name"):
     """Return a list of instruments (each with a .badge) matching the filters."""
-    instruments = Instrument.objects.select_related("category")
+    instruments = Instrument.objects.filter(is_retired=False).select_related("category")
 
     if query:
         instruments = instruments.filter(
@@ -154,3 +158,44 @@ def save_instrument(form, staff, seen_token=""):
                 raise StockChanged  # leaving the block undoes the rejections too
         form.save()
     return rejected
+
+
+class CannotRemove(Exception):
+    """The message is safe to show to the user."""
+
+
+def has_history(instrument):
+    """True if any request or usage log mentions it."""
+    return instrument.request_items.exists() or instrument.usage_logs.exists()
+
+
+def delete_or_retire(instrument, staff):
+    """Remove an instrument from the lab. Returns (was_deleted, rejected_count).
+
+    Never used: deleted for good. Has history: only hidden ("retired"), and the
+    requests still waiting for it are rejected. Refused while units are issued.
+    """
+    with transaction.atomic():
+        # Requests are locked before the instrument, the same order as issue().
+        rejected = reject_waiting_requests(
+            instrument, staff, f"{instrument.name} has been removed from the lab inventory."
+        )
+        locked = Instrument.objects.select_for_update().get(pk=instrument.pk)
+        on_loan = units_on_loan(locked)
+        if on_loan:
+            # Raising inside the block also undoes the rejections above.
+            raise CannotRemove(
+                f"{locked.name} cannot be removed: {on_loan} unit(s) are still issued."
+            )
+        if not has_history(locked):
+            locked.delete()
+            return True, rejected
+        locked.is_retired = True
+        locked.save(update_fields=["is_retired"])
+    return False, rejected
+
+
+def restore(instrument):
+    """Bring a retired instrument back. Rejected requests stay rejected."""
+    instrument.is_retired = False
+    instrument.save(update_fields=["is_retired"])

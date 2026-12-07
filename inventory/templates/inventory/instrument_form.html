@@ -27,5 +27,9 @@
     <p class="m-0 text-sm text-muted">Setting the status to "Under maintenance" rejects every pending or approved request for this instrument. New categories are added in the admin.</p>
     <button type="submit" class="h-12 cursor-pointer self-start rounded-full bg-accent px-6 text-[15px] font-semibold text-paper">Save</button>
   </form>
+
+  {% if not is_new and not is_retired %}
+  <a href="{% url 'inventory:delete' instrument_id %}" class="inline-flex min-h-11 items-center self-start rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger-text no-underline">Delete instrument</a>
+  {% endif %}
 </div>
 {% endblock %}

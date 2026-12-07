@@ -29,6 +29,7 @@ def low_stock_instruments():
     return (
         Instrument.objects.filter(
             is_bookable=False,
+            is_retired=False,
             quantity_available__lte=F("quantity_total") / LOW_STOCK_DIVISOR,
         )
         .select_related("category")
@@ -43,7 +44,7 @@ def summary_counts(overdue, low_stock):
         "issued": IssueRequest.objects.filter(status=IssueRequest.Status.ISSUED).count(),
         "overdue": len(overdue),
         "maintenance": Instrument.objects.filter(
-            status=Instrument.Status.MAINTENANCE
+            status=Instrument.Status.MAINTENANCE, is_retired=False
         ).count(),
         "low_stock": len(low_stock),
     }

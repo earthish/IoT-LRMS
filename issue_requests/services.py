@@ -37,6 +37,8 @@ def request_blocker(user, instrument, quantity=1):
     """Why this user cannot request this instrument, or None if they can."""
     if not can_request(user):
         return "Only students can request items."
+    if instrument.is_retired:
+        return f"{instrument.name} has been removed from the lab inventory."
     if instrument.is_bookable:
         return f"{instrument.name} is a shared resource. It is booked by time slot, not issued."
     if instrument.status != Instrument.Status.AVAILABLE:
@@ -171,6 +173,10 @@ def reject(issue_request, staff, reason=""):
 
 
 def reject_for_maintenance(instrument, staff):
+    return reject_waiting_requests(instrument, staff, f"{instrument.name} is under maintenance.")
+
+
+def reject_waiting_requests(instrument, staff, why):
     """Reject every request still waiting for this instrument. Returns how many.
 
     "Waiting" means pending or approved: nothing has been handed over yet.
@@ -184,7 +190,7 @@ def reject_for_maintenance(instrument, staff):
         )
         count = 0
         for locked in waiting:
-            reason = f"{instrument.name} is under maintenance."
+            reason = why
             if locked.items.count() > 1:
                 reason += " The whole request was rejected; please request the other items again."
             _mark_rejected(locked, staff, reason)
@@ -210,6 +216,10 @@ def issue(issue_request, staff, condition=""):
         }
         for item in items:
             instrument = stock[item.instrument_id]
+            if instrument.is_retired:
+                raise RequestError(
+                    f"Cannot issue {locked.reference}: {instrument.name} has been removed."
+                )
             if instrument.status == Instrument.Status.MAINTENANCE:
                 raise RequestError(
                     f"Cannot issue {locked.reference}: {instrument.name} is under maintenance."

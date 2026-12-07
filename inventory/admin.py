@@ -39,8 +39,9 @@ class InstrumentAdmin(admin.ModelAdmin):
         "quantity_available",
         "quantity_total",
         "is_bookable",
+        "is_retired",
     )
-    list_filter = ("status", "category", "is_bookable")
+    list_filter = ("status", "category", "is_bookable", "is_retired")
     search_fields = ("name", "description")
     list_select_related = ("category",)
 
@@ -75,8 +76,10 @@ class InstrumentAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
     def get_readonly_fields(self, request, obj=None):
+        # Retiring and restoring happen on the site, where waiting requests
+        # are handled; here the flag is only shown.
         if is_faculty(request.user):
-            return ()
+            return ("is_retired",)
         # Lab assistants: every field except status is read-only. (Read the
         # model's fields directly: get_fields() calls this method and would loop.)
         return tuple(
