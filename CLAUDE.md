@@ -7,7 +7,7 @@ This is a university deliverable built by a team. Each developer must be able to
 ## Stack
 
 - Backend: Django
-- Database: PostgreSQL (SQLite is acceptable for early local dev only)
+- Database: PostgreSQL, also for local development (the booking overlap rule only exists in PostgreSQL)
 - Auth: `django-allauth` with the Google provider
 - Frontend: **Django templates + Tailwind**, server-rendered. Views query the database directly and render HTML — there is no separate frontend project and no API layer for the core flow (auth, inventory, issue requests, bookings). Every role does its daily work on the site's own styled pages (see "Staff pages"). Django admin is only a backup for the superuser and the place to change user roles.
 - Django REST Framework is installed but used **only** for isolated features that need async JSON calls from a template via `fetch()` — currently just the Socrates endpoint (see below). Do not build DRF serializers/viewsets for inventory, issue requests, bookings, or users. Those are plain Django views returning rendered templates.
@@ -41,8 +41,8 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 | `inventory` | Done, except image, datasheet and QR code | - | to be decided |
 | `issue_requests` | Workflow done. Not built: cancel a pending request, partial issue/return (details to be decided) | - | to be decided |
 | Staff pages | Done, except image and datasheet on the instrument form. Request list and request page, maintenance page, add/edit and delete/retire instruments | `inventory`, `issue_requests` (both merged) | anjalii1312 |
-| Move to PostgreSQL | Not started | - | to be decided |
-| `bookings` | Not started | PostgreSQL | to be decided |
+| Move to PostgreSQL | Done. Every developer runs a local PostgreSQL database (see Team workflow) | - | Prithvish |
+| `bookings` | Done. Daytime and overnight slots, approved by staff on `/bookings/manage/`. "Completed" and "no show" are set in Django admin | PostgreSQL | Prithvish |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
 | `socrates` | Done. A floating sage button opens a chat window on every page for signed-in users. Real answers from Gemini (`gemini-3.5-flash-lite`), or sample answers with `LLM_PROVIDER=fake` (the default, no key needed). Each message is a fresh question; it does not remember the conversation. Details: `docs/socrates-plan.md` | `inventory` (merged) | Prithvish |
 | `dashboard` | First version done. Booking statistics not built | `bookings` for booking statistics | to be decided |
@@ -59,6 +59,7 @@ Work on one feature at a time and stop when it is complete, so the developer can
 - Check who owns a feature before starting it. Do not change another person's feature without telling them.
 - Keep edits to shared files small: `iot_lrms/settings.py`, `iot_lrms/urls.py`, `templates/partials/navbar.html`, `requirements.txt` and this file.
 - After pulling `main`: `pip install -r requirements.txt`, `python manage.py migrate`, `python manage.py test`.
+- PostgreSQL setup, once per machine: install PostgreSQL, run `createdb iot_lrms`, copy the `DB_*` lines from `.env.example` into `.env` with your PostgreSQL user, then `python manage.py migrate` and `python manage.py seed_inventory`. SQLite data does not carry over: sign in again and set roles in the admin.
 - If two branches add a migration to the same app, merge `main` into the feature branch and create a merge migration (`python manage.py makemigrations --merge`).
 
 ## Styling (Tailwind)
@@ -85,7 +86,7 @@ Use a custom user model from the very first migration (`AUTH_USER_MODEL = "users
 - `lab_assistant`: browse instruments, approve/reject requests, mark instruments returned or under maintenance, and view the dashboard
 - `faculty`: everything a lab assistant can do, plus manage inventory (add, edit, delete/retire, restore) and export reports (export is planned later)
 
-Only students borrow items: lab assistants and faculty (including superusers with the faculty role) have no request basket or "My requests" page. Use `can_request()` in `users/permissions.py`. Whether staff can book time slots is to be decided when planning `bookings`.
+Only students borrow items: lab assistants and faculty (including superusers with the faculty role) have no request basket or "My requests" page. Use `can_request()` in `users/permissions.py`. Everyone signed in can book time slots: a student's booking waits for staff approval, a staff booking is approved at once.
 
 Enforce permissions in the Django views themselves, using the checks in `users/permissions.py` at the top of each view — not only by hiding buttons in the template. New users default to `student`. Only a superuser or faculty can change roles (via Django admin).
 
@@ -117,7 +118,11 @@ IssueRequestItem        # one line per instrument in the request
 
 Booking
   resource -> Instrument (is_bookable=True), user -> User,
-  start_time, end_time, status: confirmed | cancelled | completed | no_show
+  kind: daytime | overnight, purpose,
+  start_time, end_time,
+  status: pending | confirmed | rejected | cancelled | completed | no_show   # confirmed is shown as "Approved"
+  reviewed_by -> User (nullable), reviewed_at,
+  staff_note (why staff rejected or cancelled it, shown to the booker)
 
 UsageLog
   user, instrument, action (requested | approved | rejected | issued | returned | booked | cancelled), timestamp, note
@@ -129,7 +134,15 @@ SocratesSuggestion
 
 ## Key logic requirements
 
-**Booking conflict prevention.** Two bookings for the same resource must never overlap. Enforce this at the database level, not just in Python, to avoid race conditions when two students book at once. Use PostgreSQL with `django.contrib.postgres.constraints.ExclusionConstraint` on the resource and the time range (`RangeOperators.OVERLAPS`, ignoring cancelled bookings). Also validate in the Django form so users get a clear error message. Enforce `end_time > start_time` and no bookings in the past. To be decided when planning: maximum booking length, lab hours, who can cancel, and how `completed` / `no_show` are set.
+**Booking conflict prevention.** Two bookings for the same resource must never overlap. Enforce this at the database level, not just in Python, to avoid race conditions when two students book at once. Use PostgreSQL with `django.contrib.postgres.constraints.ExclusionConstraint` on the resource and the time range (`RangeOperators.OVERLAPS`, ignoring cancelled bookings). Also validate in the Django form so users get a clear error message. Enforce `end_time > start_time` and no bookings in the past.
+
+**Booking rules** (in `bookings/services.py`):
+- Lab hours are 9:30 to 17:00, Monday to Friday. Times go in 30-minute steps, up to 14 days ahead.
+- Daytime: inside lab hours, at most 4 hours. Overnight: always 17:00 to 9:30 on the next working day (Friday night runs to Monday). One upcoming overnight booking per person.
+- A student's booking is a request (`pending`). Several students may ask for the same time; pending requests do not hold the slot. Lab assistants or faculty approve or reject (rejecting needs a reason). Approving rejects the other pending requests that overlap it. Staff bookings are approved at once. Only approved (and completed / no-show) bookings hold the slot, so only they are covered by the database constraint.
+- The booker or staff can cancel before the slot starts. Maintenance or removing the resource cancels the bookings that have not started.
+- `completed` / `no_show` are set by staff in Django admin for now.
+- Every booking change writes a `UsageLog` entry (booked, approved, rejected, cancelled).
 
 **Issue request workflow.**
 1. Student adds available instruments to a basket (kept in the session), then submits it as one request (`pending`). A submitted request cannot be edited; forgotten items go in a new request. A student may have only one open (pending or approved) request per instrument.
@@ -152,6 +165,7 @@ SocratesSuggestion
 Staff and faculty work on the site's own pages, not in Django admin.
 
 - Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance (`/inventory/maintenance/`).
+- Lab assistant and faculty: booking requests at `/bookings/manage/` (approve, reject with a reason, cancel upcoming bookings).
 - Faculty only: add, edit, delete/retire and restore instruments. Image and datasheet are not built yet. Categories are still added in the admin.
 - Role decorators are in `users/permissions.py`: `staff_required`, `faculty_required`, `student_required`.
 - Reuse the functions in each app's `services.py`; do not repeat workflow logic in views.

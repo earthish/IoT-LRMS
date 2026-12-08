@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Book {{ resource.name }} · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1100px] flex-col gap-8 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <a href="{% url 'bookings:list' %}" class="text-sm font-semibold">← Bookings</a>
+
+  <div class="flex flex-col gap-3">
+    <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Book a slot</span>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">{{ resource.name }}</h1>
+    {% if needs_approval %}
+    <p class="m-0 max-w-[640px] text-base text-body">This sends a request. Lab staff approve or reject it; if several people ask for the same time, they choose one. You can see the answer under Bookings.</p>
+    {% endif %}
+  </div>
+
+  <div class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+
+    <form method="post" class="flex flex-col gap-5 rounded-panel border border-line bg-white p-6" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="rounded-xl bg-danger-bg px-4 py-3 text-sm font-semibold text-danger-text" role="alert">{% for error in form.non_field_errors %}<p class="m-0">{{ error }}</p>{% endfor %}</div>
+      {% endif %}
+
+      <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend class="mb-2 text-sm font-bold">Kind of slot</legend>
+        <div class="flex flex-wrap gap-3">
+          {% for radio in form.kind %}
+          <label class="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-field border-[1.5px] border-line-strong bg-white px-4 text-[15px] font-semibold has-checked:border-accent has-checked:bg-sky">
+            {{ radio.tag }}
+            {% if radio.data.value == 'overnight' %}Overnight <span class="font-normal text-muted">17:00 to 9:30</span>{% else %}Daytime <span class="font-normal text-muted">up to 4 hours</span>{% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="id_date" class="text-sm font-bold">Date</label>
+        <input id="id_date" type="date" name="date" required value="{{ form.date.value|default_if_none:'' }}"
+               min="{{ form.fields.date.widget.attrs.min }}" max="{{ form.fields.date.widget.attrs.max }}"
+               class="h-12 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] text-ink">
+        {% for error in form.date.errors %}<p class="m-0 text-sm font-semibold text-danger-text">{{ error }}</p>{% endfor %}
+        <p class="m-0 text-sm text-muted">Monday to Friday, up to 14 days ahead. A Friday overnight slot runs until Monday 9:30.</p>
+      </div>
+
+      <div id="daytime-times" class="flex flex-wrap gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="id_start" class="text-sm font-bold">From</label>
+          <select id="id_start" name="start" class="h-12 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] text-ink">
+            {% for value, label in form.fields.start.choices %}<option value="{{ value }}" {% if value == form.start.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="id_end" class="text-sm font-bold">To</label>
+          <select id="id_end" name="end" class="h-12 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] text-ink">
+            {% for value, label in form.fields.end.choices %}<option value="{{ value }}" {% if value == form.end.value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="id_purpose" class="text-sm font-bold">What will you print?</label>
+        <textarea id="id_purpose" name="purpose" rows="2" maxlength="200" required
+                  class="rounded-field border-[1.5px] border-line-strong bg-white px-3.5 py-3 text-[15px] text-ink">{{ form.purpose.value|default_if_none:'' }}</textarea>
+        {% for error in form.purpose.errors %}<p class="m-0 text-sm font-semibold text-danger-text">{{ error }}</p>{% endfor %}
+      </div>
+
+      <button type="submit" class="h-14 cursor-pointer rounded-full bg-accent px-6 text-base font-bold text-paper">{% if needs_approval %}Send request{% else %}Book{% endif %}</button>
+    </form>
+
+    <section class="flex flex-col gap-3" aria-labelledby="taken-heading">
+      <h2 id="taken-heading" class="m-0 text-xl font-extrabold tracking-tight">Already booked</h2>
+      <p class="m-0 text-sm text-body">Approved bookings for the next two weeks. Free times are not listed.</p>
+      <ul class="m-0 flex list-none flex-col gap-2 p-0">
+        {% for day, bookings in schedule %}
+        <li class="flex flex-wrap items-baseline justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
+          <span class="text-[15px] font-bold">{{ day|date:"D j M" }}</span>
+          <span class="flex flex-col items-end gap-0.5 text-sm">
+            {% for booking in bookings %}
+            <span class="font-semibold text-warn-text">{% if booking.kind == 'overnight' %}Overnight, until {{ booking.end_time|date:"D H:i" }}{% else %}{{ booking.start_time|date:"H:i" }} to {{ booking.end_time|date:"H:i" }}{% endif %}</span>
+            {% empty %}
+            <span class="text-muted">Free</span>
+            {% endfor %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+  // Overnight slots have fixed times, so the From/To boxes are hidden for them.
+  // Without JavaScript the boxes stay visible and the server ignores them.
+  (function () {
+    const times = document.getElementById("daytime-times");
+    const radios = document.querySelectorAll('input[name="kind"]');
+    function update() {
+      const overnight = document.querySelector('input[name="kind"]:checked')?.value === "overnight";
+      times.hidden = overnight;
+    }
+    radios.forEach((radio) => radio.addEventListener("change", update));
+    update();
+  })();
+</script>
+{% endblock %}

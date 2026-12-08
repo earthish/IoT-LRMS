@@ -47,12 +47,15 @@
         {% include "inventory/_bar.html" %}
       </div>
 
-      {% if can_request %}{% include "issue_requests/_add_to_basket.html" %}{% endif %}
+      {% if can_request and not item.is_bookable %}{% include "issue_requests/_add_to_basket.html" %}{% endif %}
 
       {% if item.is_bookable %}
       <p class="m-0 inline-flex items-center gap-2 self-start rounded-full bg-sky-pale px-3.5 py-2 text-sm font-semibold text-deep">
         Shared resource · used by time slot
       </p>
+      {% if user.is_authenticated and not item.is_retired %}
+      <a href="{% url 'bookings:book' item.pk %}" class="inline-flex h-14 items-center justify-center rounded-full bg-accent px-6 text-base font-bold text-paper no-underline hover:text-paper">Book a time slot</a>
+      {% endif %}
       {% endif %}
     </div>
   </div>

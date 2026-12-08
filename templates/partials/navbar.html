@@ -5,6 +5,7 @@
 {% url 'issue_requests:basket' as basket_url %}
 {% url 'dashboard:index' as dashboard_url %}
 {% url 'issue_requests:manage_list' as manage_url %}
+{% url 'bookings:list' as bookings_url %}
 {% with section=request.resolver_match.app_name %}
 <header class="sticky top-0 z-10 border-b border-line bg-paper/90 backdrop-blur">
   <nav aria-label="Main" class="mx-auto flex h-18 max-w-[1200px] items-center justify-between gap-6 px-6">
@@ -30,6 +31,8 @@
       <a href="{{ manage_url }}" {% if manage_url in request.path %}aria-current="page"{% endif %}
          class="px-4 py-3 text-[15px] no-underline {% if manage_url in request.path %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Manage requests</a>
       {% endif %}
+      <a href="{{ bookings_url }}" {% if section == 'bookings' %}aria-current="page"{% endif %}
+         class="px-4 py-3 text-[15px] no-underline {% if section == 'bookings' %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">Bookings</a>
       {% if can_request %}
       <a href="{{ requests_url }}" {% if request.path == requests_url %}aria-current="page"{% endif %}
          class="px-4 py-3 text-[15px] no-underline {% if request.path == requests_url %}font-bold text-ink shadow-[inset_0_-2px_0_var(--color-accent)]{% else %}font-medium text-body{% endif %}">My requests{% if open_request_count %} <span class="ml-1 rounded-full bg-sky-deep px-2 py-0.5 text-xs font-extrabold text-deep">{{ open_request_count }}</span>{% endif %}</a>
@@ -51,6 +54,7 @@
             <span class="mt-2 self-start rounded-full bg-sky-deep px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-deep">{{ user.get_role_display }}</span>
           </div>
           {% if user.is_staff %}
+          <a href="{% url 'bookings:manage' %}" class="flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-ink no-underline hover:bg-surface">Booking requests</a>
           <a href="{% url 'inventory:maintenance' %}" class="flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-ink no-underline hover:bg-surface">Maintenance</a>
           <a href="{% url 'admin:index' %}" class="flex min-h-11 items-center rounded-[10px] px-3 text-[15px] font-semibold text-ink no-underline hover:bg-surface">Admin</a>
           {% endif %}
@@ -79,6 +83,7 @@
         <a href="{{ dashboard_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'dashboard' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Dashboard</a>
         <a href="{{ manage_url }}" class="py-3.5 text-[17px] no-underline {% if manage_url in request.path %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Manage requests</a>
         {% endif %}
+        <a href="{{ bookings_url }}" class="py-3.5 text-[17px] no-underline {% if section == 'bookings' %}font-bold text-ink{% else %}font-medium text-body{% endif %}">Bookings</a>
         {% if can_request %}
         <a href="{{ requests_url }}" class="py-3.5 text-[17px] no-underline {% if request.path == requests_url %}font-bold text-ink{% else %}font-medium text-body{% endif %}">My requests{% if open_request_count %} ({{ open_request_count }}){% endif %}</a>
         <a href="{{ basket_url }}" class="py-3.5 text-[17px] font-medium text-body no-underline">Your request basket{% if basket_count %} ({{ basket_count }}){% endif %}</a>
@@ -92,6 +97,7 @@
             </span>
           </div>
           {% if user.is_staff %}
+          <a href="{% url 'bookings:manage' %}" class="py-3.5 text-[17px] font-medium text-ink no-underline">Booking requests</a>
           <a href="{% url 'inventory:maintenance' %}" class="py-3.5 text-[17px] font-medium text-ink no-underline">Maintenance</a>
           <a href="{% url 'admin:index' %}" class="py-3.5 text-[17px] font-medium text-ink no-underline">Admin</a>
           {% endif %}
