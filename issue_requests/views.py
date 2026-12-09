@@ -94,6 +94,20 @@ def basket_view(request):
 
 
 @student_required
+@require_POST
+def cancel_request(request, pk):
+    # Only the student's own requests: anyone else's gives "not found".
+    issue_request = get_object_or_404(IssueRequest, pk=pk, user=request.user)
+    try:
+        services.cancel(issue_request, request.user)
+    except services.RequestError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"{issue_request.reference} cancelled.")
+    return redirect("issue_requests:list")
+
+
+@student_required
 def my_requests(request):
     """The signed-in user's own requests only (never anyone else's)."""
     requests = (

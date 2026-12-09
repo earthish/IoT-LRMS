@@ -39,7 +39,7 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 |---|---|---|---|
 | `users` | Done | - | - |
 | `inventory` | Done, except image, datasheet and QR code | - | to be decided |
-| `issue_requests` | Workflow done. Not built: cancel a pending request, partial issue/return (details to be decided) | - | to be decided |
+| `issue_requests` | Workflow done, including students cancelling a pending or approved request. Not built: partial issue/return (details to be decided) | - | to be decided |
 | Staff pages | Done, except image and datasheet on the instrument form. Request list and request page, maintenance page, add/edit and delete/retire instruments | `inventory`, `issue_requests` (both merged) | anjalii1312 |
 | Move to PostgreSQL | Done. Every developer runs a local PostgreSQL database (see Team workflow) | - | Prithvish |
 | `bookings` | Done. Daytime and overnight slots, approved by staff on `/bookings/manage/`. "Completed" and "no show" are set in Django admin | PostgreSQL | Prithvish |
@@ -107,7 +107,7 @@ Instrument
 IssueRequest            # one request = a basket of one or more instruments
   user -> User, purpose, course_or_project (optional),
   duration_days (set by the student, max 30; due_at = issued_at + duration_days),
-  status: pending | approved | rejected | issued | returned
+  status: pending | approved | rejected | issued | returned | cancelled
   requested_at, reviewed_by -> User (nullable), reviewed_at,
   rejection_reason (shown to the student),
   issued_at, due_at, returned_at,
@@ -149,6 +149,7 @@ SocratesSuggestion
 2. Lab assistant or faculty approves or rejects the whole request (record who and when). Rejecting on the site needs a reason, which the student sees. Approving does not reserve stock.
 3. On issue, decrement availability for every item, set `due_at`, record condition notes. All or nothing: if any item has too few units left, nothing changes.
 4. On return, increment availability, record return condition.
+   The student can cancel their own request while it is pending or approved (nothing handed over, so stock does not change). Issued requests cannot be cancelled. Cancelled requests appear under their own filter on the staff request list.
 5. Every transition writes a `UsageLog` entry per item and triggers a notification (notifications are wired in when the `notifications` app is built).
 6. Wrap state changes that touch quantity in `transaction.atomic()` with `select_for_update()` so two approvals cannot over-issue the same item.
 

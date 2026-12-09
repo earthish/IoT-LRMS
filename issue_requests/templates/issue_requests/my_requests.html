@@ -18,7 +18,17 @@
           <span class="text-lg font-extrabold tracking-tight">{{ issue_request.reference }}</span>
           {% include "issue_requests/_status.html" %}
         </div>
-        <span class="text-sm text-muted">Requested {{ issue_request.requested_at|date:"j M Y" }}</span>
+        <div class="flex items-center gap-3">
+          <span class="text-sm text-muted">Requested {{ issue_request.requested_at|date:"j M Y" }}</span>
+          {# Only before anything is handed over. The server checks again. #}
+          {% if issue_request.status == 'pending' or issue_request.status == 'approved' %}
+          <form method="post" action="{% url 'issue_requests:cancel' issue_request.pk %}"
+                onsubmit="return confirm('Cancel {{ issue_request.reference }}? This cannot be undone.');">
+            {% csrf_token %}
+            <button type="submit" class="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-line-strong bg-white px-4 text-sm font-semibold text-danger-text">Cancel request</button>
+          </form>
+          {% endif %}
+        </div>
       </div>
 
       {% if issue_request.status == 'rejected' and issue_request.rejection_reason %}

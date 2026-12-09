@@ -6,6 +6,7 @@ app_name = "issue_requests"
 
 urlpatterns = [
     path("", views.my_requests, name="list"),
+    path("<int:pk>/cancel/", views.cancel_request, name="cancel"),
     path("basket/", views.basket_view, name="basket"),
     path("basket/add/<int:instrument_id>/", views.basket_add, name="basket_add"),
     path("basket/update/<int:instrument_id>/", views.basket_update, name="basket_update"),

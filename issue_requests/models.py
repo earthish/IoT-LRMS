@@ -17,8 +17,9 @@ class IssueRequest(models.Model):
         REJECTED = "rejected", "Rejected"
         ISSUED = "issued", "Issued"
         RETURNED = "returned", "Returned"
+        CANCELLED = "cancelled", "Cancelled"  # by the student, before anything was handed over
 
-    # A request is "open" until it is rejected or returned.
+    # A request is "open" until it is rejected, cancelled or returned.
     OPEN_STATUSES = (Status.PENDING, Status.APPROVED, Status.ISSUED)
 
     user = models.ForeignKey(

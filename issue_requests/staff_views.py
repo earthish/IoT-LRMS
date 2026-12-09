@@ -26,6 +26,7 @@ FILTERS = {
     "overdue": "Overdue",
     "returned": "Returned",
     "rejected": "Rejected",
+    "cancelled": "Cancelled",
     "all": "All",
 }
 
