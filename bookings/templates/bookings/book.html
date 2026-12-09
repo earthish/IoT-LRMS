@@ -193,6 +193,25 @@
       $("tl-warning").hidden = !warning;
     }
 
+    // Only end times after the start and at most 4 hours later can be chosen.
+    // If the chosen end no longer fits, move it to one hour after the start.
+    const MAX_MINUTES = data.max_minutes;
+    function limitEndTimes() {
+      const start = toMinutes(startSelect.value);
+      const allowed = (option) => {
+        const end = toMinutes(option.value);
+        return end > start && end - start <= MAX_MINUTES;
+      };
+      Array.from(endSelect.options).forEach((option) => { option.disabled = !allowed(option); });
+      if (!allowed(endSelect.selectedOptions[0])) {
+        const oneHourLater = Array.from(endSelect.options).find((o) => toMinutes(o.value) === start + 60);
+        const firstAllowed = Array.from(endSelect.options).find(allowed);
+        endSelect.value = (oneHourLater || firstAllowed).value;
+      }
+    }
+    startSelect.addEventListener("change", limitEndTimes);
+    limitEndTimes();
+
     drawScale();
     [dateInput, startSelect, endSelect, ...kindRadios].forEach((el) => el.addEventListener("change", update));
     dateInput.addEventListener("input", update);

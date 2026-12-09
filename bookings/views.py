@@ -76,6 +76,7 @@ def book(request, pk):
             "now": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
             "opens": services.LAB_OPENS.strftime("%H:%M"),
             "closes": services.LAB_CLOSES.strftime("%H:%M"),
+            "max_minutes": int(services.MAX_DAYTIME_LENGTH.total_seconds() // 60),
         },
         "needs_approval": not is_lab_assistant_or_above(request.user),
     }
