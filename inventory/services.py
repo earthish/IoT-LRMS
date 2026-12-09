@@ -70,6 +70,10 @@ def get_badge(instrument):
             tones[instrument.status],
         )
 
+    # A shared machine (the 3D printer) is booked by time slot, not taken away,
+    # so it is never "low" or "out of stock".
+    if instrument.is_bookable:
+        return Badge("available", "Available", "blue")
     if instrument.quantity_available == 0:
         return Badge("out", "Out of stock", "idle")
     if is_low_stock(instrument):
