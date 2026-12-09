@@ -1,14 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Booking requests · IoT-LRMS{% endblock %}
+{% load booking_tags %}
+{% block title %}3D printer bookings · IoT-LRMS{% endblock %}
 
 {% block content %}
 <div class="mx-auto flex max-w-[1000px] flex-col gap-8 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
 
   <div class="flex flex-col gap-3">
     <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Lab staff</span>
-    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Booking requests</h1>
-    <p class="m-0 max-w-[640px] text-base text-body">Approving a request rejects the other waiting requests for the same time, with the reason "Another booking was approved for this time".</p>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Manage requests</h1>
   </div>
+
+  {% manage_switch "bookings" %}
+
+  <p class="m-0 max-w-[640px] text-base text-body">Approving a booking request rejects the other waiting requests for the same time, with the reason "Another booking was approved for this time".</p>
 
   <nav aria-label="Show" class="flex flex-wrap gap-2">
     {% for key, label in tabs.items %}

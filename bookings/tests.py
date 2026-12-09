@@ -455,3 +455,23 @@ class PageTests(BookingTestBase):
         response = self.client.get(reverse("inventory:detail", args=[self.printer.pk]))
         self.assertContains(response, reverse("bookings:book", args=[self.printer.pk]))
         self.assertNotContains(response, "Add to request")
+
+
+class ManageSwitchTests(BookingTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.staff)
+
+    def test_item_requests_page_links_to_bookings_with_count(self):
+        self.book(time(10, 0), time(11, 0))
+        response = self.client.get(reverse("issue_requests:manage_list"))
+        self.assertContains(response, reverse("bookings:manage"))
+        self.assertEqual(response.context["booking_count"], 1)
+
+    def test_bookings_page_links_back_to_item_requests(self):
+        response = self.client.get(reverse("bookings:manage"))
+        self.assertContains(response, reverse("issue_requests:manage_list"))
+        self.assertEqual(response.context["active"], "bookings")
+
+    def test_no_separate_booking_requests_menu_item(self):
+        self.assertNotContains(self.client.get(reverse("bookings:list")), "Booking requests")

@@ -165,7 +165,7 @@ SocratesSuggestion
 Staff and faculty work on the site's own pages, not in Django admin.
 
 - Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance (`/inventory/maintenance/`).
-- Lab assistant and faculty: booking requests at `/bookings/manage/` (approve, reject with a reason, cancel upcoming bookings).
+- Lab assistant and faculty: booking requests at `/bookings/manage/`, shown as the "3D printer bookings" tab of Manage requests (approve, reject with a reason, cancel upcoming bookings). The tab switch is the `manage_switch` tag in `bookings/templatetags/booking_tags.py`.
 - Faculty only: add, edit, delete/retire and restore instruments. Image and datasheet are not built yet. Categories are still added in the admin.
 - Role decorators are in `users/permissions.py`: `staff_required`, `faculty_required`, `student_required`.
 - Reuse the functions in each app's `services.py`; do not repeat workflow logic in views.
