@@ -47,15 +47,19 @@
       <p id="tl-closed" hidden class="m-0 text-sm font-semibold text-body">The lab is closed on Saturday and Sunday. Pick a weekday.</p>
       <div id="tl-day" hidden class="flex flex-col gap-2.5">
         <h2 id="tl-title" class="m-0 text-[15px] font-extrabold"></h2>
-        <div id="tl-bar" class="relative h-11 overflow-hidden rounded-lg border border-line-strong bg-white"></div>
-        <div id="tl-scale" class="relative h-4 text-[11px] font-semibold text-muted" aria-hidden="true"></div>
-        <p class="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
-          <span class="inline-flex items-center gap-1.5"><span class="inline-block size-3 rounded-sm bg-warn-bar"></span>Booked</span>
-          <span class="inline-flex items-center gap-1.5"><span class="inline-block size-3 rounded-sm border-2 border-accent"></span>Your choice</span>
-        </p>
-        <p id="tl-free" class="m-0 text-sm text-ink"></p>
+        {# Daytime only: hidden when an overnight slot is chosen. #}
+        <div id="tl-daytime" class="flex flex-col gap-2.5">
+          <div id="tl-bar" class="relative h-11 overflow-hidden rounded-lg border border-line-strong bg-white"></div>
+          <div id="tl-scale" class="relative h-4 text-[11px] font-semibold text-muted" aria-hidden="true"></div>
+          <p class="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block size-3 rounded-sm bg-warn-bar"></span>Booked</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block size-3 rounded-sm border-2 border-accent"></span>Your choice</span>
+          </p>
+          <p id="tl-free" class="m-0 text-sm text-ink"></p>
+        </div>
         <p id="tl-night" class="m-0 text-sm text-ink"></p>
         <p id="tl-warning" hidden class="m-0 rounded-lg bg-danger-bg px-3 py-2 text-sm font-semibold text-danger-text"></p>
+        <p id="tl-ok" hidden class="m-0 rounded-lg bg-sky-deep px-3 py-2 text-sm font-semibold text-deep"></p>
       </div>
     </section>
 
@@ -130,8 +134,10 @@
     }
 
     function update() {
-      // Overnight slots have fixed times, so the From/To boxes are hidden for them.
+      // Overnight slots have fixed times, so the From/To boxes and the daytime
+      // bar are hidden for them; only the overnight line is shown.
       $("daytime-times").hidden = kind() === "overnight";
+      $("tl-daytime").hidden = kind() === "overnight";
 
       const date = dateInput.value;
       const weekday = date ? new Date(date + "T12:00").getDay() : null; // 0 = Sunday, 6 = Saturday
@@ -191,6 +197,13 @@
       }
       $("tl-warning").textContent = warning;
       $("tl-warning").hidden = !warning;
+
+      // Overnight chosen: the red box (booked) or the blue box (free) says it
+      // all, so the plain overnight line is hidden.
+      const overnight = kind() === "overnight";
+      $("tl-night").hidden = overnight;
+      $("tl-ok").textContent = `The overnight slot for this date is free (17:00 to ${nightEnds}).`;
+      $("tl-ok").hidden = !overnight || nightTaken;
     }
 
     // Only end times after the start and at most 4 hours later can be chosen.
