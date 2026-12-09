@@ -289,27 +289,38 @@ def cancel_future_bookings(resource, staff, reason):
 
 # ---- Pages -------------------------------------------------------------------
 
-def schedule(resource):
-    """The approved bookings for each lab day from today to DAYS_AHEAD days ahead.
+def first_bookable_day():
+    """Today, or tomorrow once the lab has closed (nothing is left to book today:
+    even the overnight slot starts at closing time)."""
+    now = timezone.localtime()
+    if now.time() < LAB_CLOSES:
+        return now.date()
+    return now.date() + timedelta(days=1)
 
-    Returns a list of (date, [bookings that start that day]). Shown on the
-    booking page so students can see which times are already taken.
+
+def taken_slots(resource):
+    """The approved bookings from now to DAYS_AHEAD days ahead, as plain data.
+
+    The booking page puts this list into the HTML (json_script), and a small
+    script draws the timeline for whichever date the student picks, e.g.
+    [{"date": "2026-12-14", "kind": "daytime", "start": "10:00", "end": "12:00"}].
+    An overnight booking is listed under the date it starts.
     """
-    today = timezone.localdate()
-    last_day = today + timedelta(days=DAYS_AHEAD)
-    bookings = list(
-        Booking.objects.filter(
-            resource=resource,
-            status__in=Booking.HOLDS_SLOT,
-            end_time__gt=timezone.now(),
-            start_time__lt=at(last_day + timedelta(days=1), time(0, 0)),
-        )
+    last_day = timezone.localdate() + timedelta(days=DAYS_AHEAD)
+    bookings = Booking.objects.filter(
+        resource=resource,
+        status__in=Booking.HOLDS_SLOT,
+        end_time__gt=timezone.now(),
+        start_time__lt=at(last_day + timedelta(days=1), time(0, 0)),
     )
-    days = []
-    day = today
-    while day <= last_day:
-        if is_working_day(day):
-            starting = [b for b in bookings if timezone.localtime(b.start_time).date() == day]
-            days.append((day, starting))
-        day += timedelta(days=1)
-    return days
+    slots = []
+    for booking in bookings:
+        start = timezone.localtime(booking.start_time)
+        end = timezone.localtime(booking.end_time)
+        slots.append({
+            "date": start.date().isoformat(),
+            "kind": booking.kind,
+            "start": start.strftime("%H:%M"),
+            "end": end.strftime("%H:%M"),
+        })
+    return slots

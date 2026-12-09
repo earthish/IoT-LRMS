@@ -70,7 +70,13 @@ def book(request, pk):
     context = {
         "resource": resource,
         "form": form,
-        "schedule": services.schedule(resource),
+        # Drawn as a timeline for the chosen date by the script in book.html.
+        "timeline": {
+            "taken": services.taken_slots(resource),
+            "now": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+            "opens": services.LAB_OPENS.strftime("%H:%M"),
+            "closes": services.LAB_CLOSES.strftime("%H:%M"),
+        },
         "needs_approval": not is_lab_assistant_or_above(request.user),
     }
     return render(request, "bookings/book.html", context)

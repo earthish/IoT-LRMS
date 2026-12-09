@@ -47,7 +47,7 @@ class BookingForm(forms.Form):
         # The browser's date picker only offers days inside the booking window.
         today = timezone.localdate()
         self.fields["date"].widget.attrs.update(
-            min=today.isoformat(),
+            min=services.first_bookable_day().isoformat(),
             max=(today + timedelta(days=services.DAYS_AHEAD)).isoformat(),
         )
 

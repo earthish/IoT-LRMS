@@ -1,4 +1,5 @@
 from datetime import time, timedelta
+from unittest import mock
 
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -238,6 +239,27 @@ class OvernightTests(BookingTestBase):
             services.create_booking(self.student, self.printer, NIGHT, start, start + timedelta(hours=12), "x")
 
 
+class TimelineDataTests(BookingTestBase):
+    def test_overnight_listed_under_the_day_it_starts(self):
+        services.approve(self.book_night(), self.staff)
+        self.assertEqual(
+            services.taken_slots(self.printer),
+            [{"date": self.monday.isoformat(), "kind": "overnight", "start": "17:00", "end": "09:30"}],
+        )
+
+    def test_cancelled_and_rejected_not_listed(self):
+        services.cancel(services.approve(self.book(time(10, 0), time(11, 0)), self.staff), self.student)
+        services.reject(self.book(time(12, 0), time(13, 0)), self.staff, "Class booked it")
+        self.assertEqual(services.taken_slots(self.printer), [])
+
+    def test_first_bookable_day_moves_to_tomorrow_after_closing(self):
+        today = timezone.localdate()
+        with mock.patch("bookings.services.timezone.localtime", return_value=at(today, time(16, 59))):
+            self.assertEqual(services.first_bookable_day(), today)
+        with mock.patch("bookings.services.timezone.localtime", return_value=at(today, time(17, 0))):
+            self.assertEqual(services.first_bookable_day(), today + timedelta(days=1))
+
+
 class ReviewAndCancelTests(BookingTestBase):
     def test_approve_records_who_and_when(self):
         booking = services.approve(self.book_night(), self.staff)
@@ -335,10 +357,15 @@ class PageTests(BookingTestBase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("login", response.url)
 
-    def test_book_page_shows_form_and_schedule(self):
+    def test_book_page_has_form_and_timeline_data(self):
+        approved = services.approve(self.book(time(10, 0), time(12, 0), user=self.other), self.staff)
+        self.book(time(14, 0), time(15, 0), user=self.other)  # waiting: not shown as booked
         response = self.client.get(reverse("bookings:book", args=[self.printer.pk]))
         self.assertContains(response, "Send request")
-        self.assertContains(response, "Already booked")
+        taken = response.context["timeline"]["taken"]
+        self.assertEqual(taken, [{"date": self.monday.isoformat(), "kind": "daytime", "start": "10:00", "end": "12:00"}])
+        self.assertContains(response, 'id="timeline-data"')
+        self.assertEqual(approved.status, Booking.Status.CONFIRMED)
 
     def test_booking_from_the_page_creates_a_request(self):
         response = self.post_booking()
