@@ -1,0 +1,145 @@
+IoT-LRMS: GETTING UP TO DATE (about 20 minutes)
+================================================
+
+main now has 3D printer bookings and cancel request. Both need PostgreSQL,
+so SQLite no longer works. Do these steps in order.
+
+
+1. SAVE YOUR OWN WORK
+---------------------
+Commit and push anything on your branch first, then:
+
+    git switch main
+    git pull
+
+
+2. PYTHON 3.12 VENV
+-------------------
+Your venv must use Python 3.12. Check with "python --version" inside the venv.
+If it is another version, rebuild the venv with 3.12.
+
+
+3. INSTALL POSTGRESQL (skip if you already have it)
+---------------------------------------------------
+Mac:
+    brew install postgresql@16
+    brew services start postgresql@16
+    createdb iot_lrms
+  Your database user is your Mac username, with no password.
+
+Windows:
+  Install PostgreSQL 16 from postgresql.org and set a password for the
+  "postgres" user. Then, in the SQL Shell (psql), run:
+    CREATE DATABASE iot_lrms;
+  Your database user is "postgres" with that password.
+
+
+4. UPDATE YOUR .env
+-------------------
+Open .env.example and copy the new lines into your .env.
+Never commit .env, and never paste keys into the group chat.
+
+    DB_ENGINE=django.db.backends.postgresql
+    DB_NAME=iot_lrms
+    DB_USER=your-postgres-user
+    DB_PASSWORD=your-postgres-password-or-empty
+    DB_HOST=localhost
+    DB_PORT=5432
+
+    LLM_PROVIDER=gemini
+    LLM_MODEL=gemini-3.5-flash-lite
+    LLM_API_KEY=your-own-key
+    LLM_TIMEOUT=20
+
+- Gemini key: make your own free one at aistudio.google.com -> "Get API key",
+  with a personal Google account. Each key gets its own daily limit, so
+  do not share one.
+- No key? Use LLM_PROVIDER=fake. Socrates then gives sample answers, and
+  everything else works.
+- Keep your existing Google sign-in lines (GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET) and SECRET_KEY as they are.
+
+
+5. INSTALL, CREATE TABLES, LOAD SAMPLE DATA, TEST
+-------------------------------------------------
+    pip install -r requirements.txt
+    python manage.py migrate
+    python manage.py seed_inventory
+    python manage.py test
+
+All tests should pass.
+
+
+6. MAKE YOURSELF STAFF AGAIN
+----------------------------
+The new database starts empty. Run the server, sign in once with your XIM
+Google account, then run this with your own email:
+
+    python manage.py shell -c "from users.models import User; u = User.objects.get(email='YOUR_EMAIL'); u.role = 'faculty'; u.is_superuser = True; u.save()"
+
+Use 'lab_assistant' instead of 'faculty' to test as a lab assistant.
+To test as a student, sign in with a second XIM account and leave it as it is.
+
+
+7. HARD REFRESH THE BROWSER
+---------------------------
+Press Cmd + Shift + R (Mac) or Ctrl + Shift + R (Windows) on the site, so the
+new styles load. Do this again whenever output.css changes.
+
+
+8. WHAT IS NEW TO TRY
+---------------------
+- Students: Bookings -> book the 3D printer (daytime or overnight). A timeline
+  shows the free times for the chosen date.
+- Staff: Manage requests -> "3D printer bookings" tab -> approve or reject.
+- Students: My requests -> "Cancel request" on a pending or approved request.
+- Everyone: the sage button at the bottom right (Socrates) gives real answers
+  once your Gemini key is set.
+
+
+==============================================================================
+DEMO LAPTOP CHECKLIST
+==============================================================================
+
+Do all of the above, then also:
+
+SETUP
+[ ] The latest main, with all pull requests merged.
+[ ] Your real Gemini key in its .env, typed directly on the laptop, not sent
+    over chat.
+[ ] Google sign-in values in its .env. Open the site at the same address
+    registered in Google Cloud Console (http://localhost:8000, or 127.0.0.1,
+    whichever you registered).
+[ ] The Tailwind CLI is only needed if you will edit templates on it.
+
+ACCOUNTS AND DATA (the day before)
+[ ] One faculty account and one student account signed in. Use a normal
+    window for one and a private window for the other, so you can switch
+    roles instantly.
+[ ] Sample data loaded, plus a few prepared items:
+      - one pending item request,
+      - one issued request, ideally overdue, so the dashboard shows something,
+      - one approved printer booking and one waiting printer booking.
+
+BACKUPS
+[ ] Socrates works with the real key. If the internet fails, change .env to
+    LLM_PROVIDER=fake and restart the server.
+[ ] A phone hotspot ready in case the venue Wi-Fi fails, since Google
+    sign-in needs internet.
+[ ] Everyone stays signed in before the demo, so a sign-in problem cannot
+    block you.
+[ ] Run "python manage.py test" once so everyone sees it pass. Evaluators
+    often like seeing the test count.
+
+REHEARSE ONCE END TO END
+  1. Student requests items.
+  2. Faculty approves, issues and marks them returned.
+  3. Student books the printer; faculty approves.
+  4. Student cancels a request.
+  5. Put an instrument under maintenance.
+  6. Open the dashboard.
+  7. Ask Socrates.
+
+
+After any new pull request is merged: git pull, then
+"python manage.py migrate" once more.
