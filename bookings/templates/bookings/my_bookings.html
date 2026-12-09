@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Bookings · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1000px] flex-col gap-8 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <div class="flex flex-col gap-3">
+    <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Bookings</span>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Time on shared machines</h1>
+    <p class="m-0 max-w-[640px] text-base text-body">Book a daytime slot (9:30 to 17:00, up to 4 hours) or an overnight slot for long prints (17:00 to 9:30 the next working day).{% if not user.is_staff %} Lab staff approve each request.{% endif %}</p>
+  </div>
+
+  {% if waiting_count %}
+  <a href="{% url 'bookings:manage' %}" class="flex items-center justify-between gap-3 rounded-card bg-warn-bg px-5 py-4 font-semibold text-warn-text no-underline hover:text-warn-text">
+    <span>{{ waiting_count }} booking request{{ waiting_count|pluralize }} waiting for review</span>
+    <span>Review →</span>
+  </a>
+  {% endif %}
+
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-xl font-extrabold tracking-tight">Book a slot</h2>
+    {% if resources %}
+    <ul class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 p-0">
+      {% for resource in resources %}
+      <li class="flex items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
+        <span class="flex flex-col gap-0.5">
+          <span class="font-extrabold">{{ resource.name }}</span>
+          {% if resource.status == 'maintenance' %}<span class="text-sm text-muted">Under maintenance</span>{% endif %}
+        </span>
+        {% if resource.status != 'maintenance' %}
+        <a href="{% url 'bookings:book' resource.pk %}" class="inline-flex min-h-11 items-center rounded-full bg-accent px-5 text-sm font-semibold text-paper no-underline hover:text-paper">Book</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-8 text-center text-body">No machines can be booked right now.</p>
+    {% endif %}
+  </section>
+
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-xl font-extrabold tracking-tight">Coming up</h2>
+    {% if upcoming %}
+    <ul class="m-0 flex list-none flex-col gap-3 p-0">
+      {% for booking in upcoming %}
+      <li class="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-white p-4">
+        <div class="flex min-w-0 flex-col gap-1">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="font-extrabold">{{ booking.resource.name }}</span>
+            {% include "bookings/_status.html" %}
+            <span class="text-sm text-muted">{{ booking.get_kind_display }}</span>
+          </div>
+          <span class="text-[15px] font-semibold">{% include "bookings/_times.html" %}</span>
+          <span class="text-sm text-body">{{ booking.purpose }}</span>
+        </div>
+        {% if booking.start_time > now %}
+        <form method="post" action="{% url 'bookings:cancel' booking.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger-text">Cancel</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-8 text-center text-body">Nothing booked yet.</p>
+    {% endif %}
+  </section>
+
+  {% if history.object_list %}
+  <section class="flex flex-col gap-3">
+    <h2 class="m-0 text-xl font-extrabold tracking-tight">History</h2>
+    <ul class="m-0 flex list-none flex-col gap-3 p-0">
+      {% for booking in history.object_list %}
+      <li class="flex flex-col gap-2 rounded-card border border-line bg-white p-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-extrabold">{{ booking.resource.name }}</span>
+          {% include "bookings/_status.html" %}
+          <span class="text-sm text-muted">{% include "bookings/_times.html" %}</span>
+        </div>
+        {% if booking.staff_note %}
+        <p class="m-0 rounded-xl bg-danger-bg px-3.5 py-3 text-sm font-semibold text-danger-text">Reason: {{ booking.staff_note }}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if history.paginator.num_pages > 1 %}
+    <nav aria-label="Pages" class="flex items-center justify-center gap-3">
+      {% if history.has_previous %}<a href="?page={{ history.previous_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">← Newer</a>{% endif %}
+      <span class="text-sm text-body">Page {{ history.number }} of {{ history.paginator.num_pages }}</span>
+      {% if history.has_next %}<a href="?page={{ history.next_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">Older →</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

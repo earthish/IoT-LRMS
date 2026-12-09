@@ -1,0 +1,11 @@
+{# Switch between the two staff request lists. Rendered by the manage_switch tag in bookings/templatetags/booking_tags.py. #}
+<nav aria-label="Kind of request" class="flex flex-wrap gap-1 self-start rounded-full border border-line-strong bg-white p-1">
+  <a href="{% url 'issue_requests:manage_list' %}" {% if active == 'items' %}aria-current="page"{% endif %}
+     class="inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold no-underline {% if active == 'items' %}bg-ink text-paper hover:text-paper{% else %}text-ink{% endif %}">
+    Item requests{% if item_count %} <span class="rounded-full bg-warn-bg px-2 py-0.5 text-xs font-extrabold text-warn-text">{{ item_count }}</span>{% endif %}
+  </a>
+  <a href="{% url 'bookings:manage' %}" {% if active == 'bookings' %}aria-current="page"{% endif %}
+     class="inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold no-underline {% if active == 'bookings' %}bg-ink text-paper hover:text-paper{% else %}text-ink{% endif %}">
+    3D printer bookings{% if booking_count %} <span class="rounded-full bg-warn-bg px-2 py-0.5 text-xs font-extrabold text-warn-text">{{ booking_count }}</span>{% endif %}
+  </a>
+</nav>

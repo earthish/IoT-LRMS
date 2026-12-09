@@ -1,0 +1,10 @@
+{# Booking status pill. Needs `booking` and `now`. A request whose slot started before anyone reviewed it is shown as expired. #}
+{% if booking.status == 'pending' and booking.start_time <= now %}
+<span class="inline-flex items-center rounded-full bg-idle-bg px-2.5 py-[5px] text-xs font-bold text-idle-text">Not reviewed in time</span>
+{% else %}
+<span class="inline-flex items-center rounded-full px-2.5 py-[5px] text-xs font-bold
+  {% if booking.status == 'pending' %}bg-warn-bg text-warn-text
+  {% elif booking.status == 'rejected' or booking.status == 'no_show' %}bg-danger-bg text-danger-text
+  {% elif booking.status == 'cancelled' or booking.status == 'completed' %}bg-idle-bg text-idle-text
+  {% else %}bg-sky-deep text-deep{% endif %}">{{ booking.get_status_display }}</span>
+{% endif %}

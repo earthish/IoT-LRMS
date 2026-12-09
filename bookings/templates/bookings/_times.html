@@ -1,0 +1,2 @@
+{# When a booking runs, e.g. "Mon 14 Dec, 10:00 to 12:00" or "Fri 18 Dec, 17:00 to Mon 21 Dec, 9:30". Needs `booking`. #}
+{% if booking.kind == 'overnight' %}{{ booking.start_time|date:"D j M, H:i" }} to {{ booking.end_time|date:"D j M, H:i" }}{% else %}{{ booking.start_time|date:"D j M, H:i" }} to {{ booking.end_time|date:"H:i" }}{% endif %}

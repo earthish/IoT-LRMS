@@ -114,6 +114,12 @@ class BadgeTests(TestCase):
         )
         self.assertEqual(self.badge_key(0, 5, status=Instrument.Status.IN_USE), "in_use")
 
+    def test_bookable_machine_never_low_stock(self):
+        self.assertEqual(self.badge_key(1, 1, is_bookable=True), "available")
+        self.assertEqual(
+            self.badge_key(1, 1, is_bookable=True, status=Instrument.Status.MAINTENANCE), "maintenance"
+        )
+
     def test_availability_percent(self):
         self.assertEqual(make_instrument(name="a", quantity_total=20, quantity_available=3).availability_percent, 15)
         self.assertEqual(make_instrument(name="b", quantity_total=0, quantity_available=0).availability_percent, 0)

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'issue_requests',
     'dashboard',
     'socrates',
+    'bookings',
 ]
 
 MIDDLEWARE = [
@@ -124,7 +125,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Kolkata'  # the lab's local time; the database still stores UTC
 
 USE_I18N = True
 

@@ -10,6 +10,7 @@ from collections import namedtuple
 from django.db import transaction
 from django.db.models import Q
 
+from bookings.services import cancel_future_bookings
 from issue_requests.services import (
     reject_for_maintenance,
     reject_waiting_requests,
@@ -69,6 +70,10 @@ def get_badge(instrument):
             tones[instrument.status],
         )
 
+    # A shared machine (the 3D printer) is booked by time slot, not taken away,
+    # so it is never "low" or "out of stock".
+    if instrument.is_bookable:
+        return Badge("available", "Available", "blue")
     if instrument.quantity_available == 0:
         return Badge("out", "Out of stock", "idle")
     if is_low_stock(instrument):
@@ -121,6 +126,7 @@ def start_maintenance(instrument, staff):
     """
     with transaction.atomic():
         rejected = reject_for_maintenance(instrument, staff)
+        cancel_future_bookings(instrument, staff, f"{instrument.name} is under maintenance.")
         instrument.status = Instrument.Status.MAINTENANCE
         instrument.save(update_fields=["status"])
     return rejected
@@ -161,6 +167,7 @@ def save_instrument(form, staff, seen_token=""):
                 and instrument.status == Instrument.Status.MAINTENANCE
             ):
                 rejected = reject_for_maintenance(instrument, staff)
+                cancel_future_bookings(instrument, staff, f"{instrument.name} is under maintenance.")
             current = Instrument.objects.select_for_update().get(pk=instrument.pk)
             if edit_token(current) != seen_token:
                 raise StockChanged  # leaving the block undoes the rejections too
@@ -198,6 +205,7 @@ def delete_or_retire(instrument, staff):
         if not has_history(locked):
             locked.delete()
             return True, rejected
+        cancel_future_bookings(locked, staff, f"{locked.name} has been removed from the lab inventory.")
         locked.is_retired = True
         locked.save(update_fields=["is_retired"])
     return False, rejected

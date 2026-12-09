@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load booking_tags %}
+{% block title %}3D printer bookings · IoT-LRMS{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex max-w-[1000px] flex-col gap-8 px-6 pb-24 pt-[clamp(32px,5vw,56px)]">
+
+  <div class="flex flex-col gap-3">
+    <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Lab staff</span>
+    <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Manage requests</h1>
+  </div>
+
+  {% manage_switch "bookings" %}
+
+  <p class="m-0 max-w-[640px] text-base text-body">Approving a booking request rejects the other waiting requests for the same time, with the reason "Another booking was approved for this time".</p>
+
+  <nav aria-label="Show" class="flex flex-wrap gap-2">
+    {% for key, label in tabs.items %}
+    <a href="?show={{ key }}" {% if key == selected %}aria-current="page"{% endif %}
+       class="inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold no-underline {% if key == selected %}border-accent bg-accent text-paper hover:text-paper{% else %}border-line-strong bg-white text-ink{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if page.object_list %}
+  <ul class="m-0 flex list-none flex-col gap-3 p-0">
+    {% for booking in page.object_list %}
+    <li class="flex flex-col gap-4 rounded-card border border-line bg-white p-4">
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="font-extrabold">{{ booking.resource.name }}</span>
+          {% include "bookings/_status.html" %}
+          <span class="text-sm text-muted">{{ booking.get_kind_display }}</span>
+          {% if booking.clash_count %}
+          <span class="rounded-full bg-warn-bg px-2.5 py-1 text-xs font-bold text-warn-text">Clashes with {{ booking.clash_count }} other request{{ booking.clash_count|pluralize }}</span>
+          {% endif %}
+        </div>
+        <span class="text-[15px] font-semibold">{% include "bookings/_times.html" %}</span>
+        <span class="text-[15px]">{{ booking.user.display_name }} <span class="text-muted">{{ booking.user.email }}</span></span>
+        <span class="text-sm text-body">{{ booking.purpose }}</span>
+        {% if booking.reviewed_by %}<span class="text-sm text-muted">Reviewed by {{ booking.reviewed_by.display_name }}, {{ booking.reviewed_at|date:"j M, H:i" }}</span>{% endif %}
+        {% if booking.staff_note %}<span class="text-sm text-muted">Reason: {{ booking.staff_note }}</span>{% endif %}
+      </div>
+
+      {# Only the actions that fit the status are shown. services.py checks again. #}
+      {% if selected == 'waiting' %}
+      <div class="flex flex-wrap items-end gap-3 border-t border-line-soft pt-4">
+        <form method="post" action="{% url 'bookings:approve' booking.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-semibold text-paper">Approve</button>
+        </form>
+        <form method="post" action="{% url 'bookings:reject' booking.pk %}" class="flex flex-1 flex-wrap items-end gap-2">
+          {% csrf_token %}
+          <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-bold">Reason for rejecting
+            <input type="text" name="reason" maxlength="300" required class="h-11 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] font-normal text-ink">
+          </label>
+          <button type="submit" class="h-11 cursor-pointer rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger-text">Reject</button>
+        </form>
+      </div>
+      {% elif selected == 'upcoming' and booking.start_time > now %}
+      <form method="post" action="{% url 'bookings:cancel' booking.pk %}" class="flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
+        {% csrf_token %}
+        <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-bold">Reason <span class="font-normal text-muted">(optional, shown to the person who booked)</span>
+          <input type="text" name="reason" maxlength="300" class="h-11 rounded-field border-[1.5px] border-line-strong bg-white px-3.5 text-[15px] font-normal text-ink">
+        </label>
+        <button type="submit" class="h-11 cursor-pointer rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger-text">Cancel booking</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if page.paginator.num_pages > 1 %}
+  <nav aria-label="Pages" class="flex items-center justify-center gap-3">
+    {% if page.has_previous %}<a href="?show={{ selected }}&page={{ page.previous_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">← Previous</a>{% endif %}
+    <span class="text-sm text-body">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?show={{ selected }}&page={{ page.next_page_number }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <p class="m-0 rounded-card border border-dashed border-line-strong px-5 py-10 text-center text-body">Nothing in this list.</p>
+  {% endif %}
+</div>
+{% endblock %}

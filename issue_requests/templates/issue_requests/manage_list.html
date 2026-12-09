@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load booking_tags %}
 {% block title %}Manage requests · IoT-LRMS{% endblock %}
 
 {% block content %}
@@ -8,6 +9,8 @@
     <span class="text-[13px] font-bold uppercase tracking-[0.12em] text-accent">Lab staff</span>
     <h1 class="m-0 text-[clamp(30px,4vw,44px)] font-extrabold leading-[1.05] tracking-tighter">Manage requests</h1>
   </div>
+
+  {% manage_switch "items" %}
 
   <nav aria-label="Filter by status" class="flex flex-wrap gap-2">
     {% for key, label in filters.items %}
