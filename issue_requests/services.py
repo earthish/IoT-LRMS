@@ -1,7 +1,9 @@
 """The issue request workflow.
 
     pending -> approved -> issued -> returned
-        \\-> rejected
+        |          |
+        |          \\-> cancelled (by the student)
+        \\-> rejected / cancelled (by the student)
 
 Stock changes only when items are issued (units go out) and returned (units
 come back). Approving does not reserve stock.
@@ -169,6 +171,26 @@ def reject(issue_request, staff, reason=""):
     with transaction.atomic():
         locked = _lock_request(issue_request, IssueRequest.Status.PENDING)
         _mark_rejected(locked, staff, reason)
+    return locked
+
+
+def cancel(issue_request, student):
+    """The student withdraws their own request.
+
+    Allowed while it is pending or approved: nothing has been handed over, so
+    no stock changes. The view checks that `student` owns the request; this
+    function checks the status again under a lock, so a request that staff
+    issue at the same moment cannot also be cancelled.
+    """
+    with transaction.atomic():
+        locked = IssueRequest.objects.select_for_update().get(pk=issue_request.pk)
+        if locked.status not in (IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED):
+            raise RequestError(
+                f"{locked.reference} is {locked.get_status_display().lower()}, so it can no longer be cancelled."
+            )
+        locked.status = IssueRequest.Status.CANCELLED
+        locked.save(update_fields=["status"])
+        _log_all_items(locked, UsageLog.Action.CANCELLED, f"{locked.reference} cancelled by {student.email}")
     return locked
 
 
