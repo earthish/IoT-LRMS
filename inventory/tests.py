@@ -1,16 +1,36 @@
+import shutil
+import tempfile
 from io import StringIO
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from users.models import User
 
 from . import services
 from .models import Category, Instrument
+
+
+class TempMediaTestCase(TestCase):
+    """Saves uploaded files (photos) to a temporary folder, deleted afterwards,
+    so tests never write into the real media/ folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._media_dir = tempfile.mkdtemp()
+        cls._media_setting = override_settings(MEDIA_ROOT=cls._media_dir)
+        cls._media_setting.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls._media_setting.disable()
+        shutil.rmtree(cls._media_dir, ignore_errors=True)
 
 
 def make_instrument(**kwargs):
@@ -223,7 +243,7 @@ class InventoryPageTests(TestCase):
         self.assertContains(self.client.get(reverse("inventory:list")), "/admin/")
 
 
-class SeedInventoryTests(TestCase):
+class SeedInventoryTests(TempMediaTestCase):
     def test_seed_adds_items_and_can_run_twice(self):
         call_command("seed_inventory", stdout=StringIO())
         count = Instrument.objects.count()

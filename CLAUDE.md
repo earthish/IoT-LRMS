@@ -38,9 +38,9 @@ The whole project is to be built, not only what was shown at mid-semester. Featu
 | Feature | Status | Needs first | Owner |
 |---|---|---|---|
 | `users` | Done | - | - |
-| `inventory` | Done, except image, datasheet and QR code | - | to be decided |
+| `inventory` | Done, except datasheet and QR code. Photos: an optional `image` file field (plain `FileField` with a type and size check, so no Pillow), stored in `media/` (not in Git). `seed_inventory` attaches the sample photos from `inventory/seed_images/` to instruments without one; run it again after pulling to get them | - | to be decided |
 | `issue_requests` | Workflow done, including students cancelling a pending or approved request. Not built: partial issue/return (details to be decided) | - | to be decided |
-| Staff pages | Done, except image and datasheet on the instrument form. Request list and request page, maintenance page, add/edit and delete/retire instruments | `inventory`, `issue_requests` (both merged) | anjalii1312 |
+| Staff pages | Done, except datasheet on the instrument form. Faculty can upload or remove a photo there. Request list and request page, maintenance page, add/edit and delete/retire instruments | `inventory`, `issue_requests` (both merged) | anjalii1312 |
 | Move to PostgreSQL | Done. Every developer runs a local PostgreSQL database (see Team workflow) | - | Prithvish |
 | `bookings` | Done. Daytime and overnight slots, approved by staff on `/bookings/manage/`. "Completed" and "no show" are set in Django admin | PostgreSQL | Prithvish |
 | `notifications` | Not started | `issue_requests` (merged) | to be decided |
@@ -167,7 +167,7 @@ Staff and faculty work on the site's own pages, not in Django admin.
 
 - Lab assistant and faculty: a request list filtered by status, and a request page to approve, reject with a reason, issue with condition notes, and mark returned. They can also mark an instrument as under maintenance (`/inventory/maintenance/`).
 - Lab assistant and faculty: booking requests at `/bookings/manage/`, shown as the "3D printer bookings" tab of Manage requests (approve, reject with a reason, cancel upcoming bookings). The tab switch is the `manage_switch` tag in `bookings/templatetags/booking_tags.py`.
-- Faculty only: add, edit, delete/retire and restore instruments. Image and datasheet are not built yet. Categories are still added in the admin.
+- Faculty only: add, edit, delete/retire and restore instruments, including the photo. Datasheet is not built yet. Categories are still added in the admin.
 - Role decorators are in `users/permissions.py`: `staff_required`, `faculty_required`, `student_required`.
 - Reuse the functions in each app's `services.py`; do not repeat workflow logic in views.
 - Check the role in every view using `users/permissions.py`. Actions that change data use POST with CSRF protection.

@@ -1,0 +1,13 @@
+{# Photo field on the add/edit form: the current photo with a "Remove photo" box, then the file picker. #}
+{% if widget.is_initial %}
+<div class="flex items-center gap-4 rounded-xl border border-line bg-paper p-3">
+  <img src="{{ widget.value.url }}" alt="Current photo" class="size-16 rounded-lg bg-white object-contain">
+  {% if not widget.required %}
+  <label for="{{ widget.checkbox_id }}" class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+    <input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}" class="size-4 accent-accent"{% if widget.attrs.disabled %} disabled{% endif %}>
+    Remove photo
+  </label>
+  {% endif %}
+</div>
+{% endif %}
+<input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>

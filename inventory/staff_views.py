@@ -64,7 +64,8 @@ def _instrument_form_page(request, instrument):
     token = services.edit_token(instrument) if instrument else ""
     on_loan = units_on_loan(instrument) if instrument else 0
 
-    form = InstrumentForm(request.POST or None, instance=instrument)
+    # request.FILES carries the uploaded photo (the form uses multipart encoding).
+    form = InstrumentForm(request.POST or None, request.FILES or None, instance=instrument)
     if request.method == "POST" and form.is_valid():
         try:
             rejected = services.save_instrument(

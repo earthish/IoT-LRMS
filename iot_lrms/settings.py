@@ -139,6 +139,11 @@ STATIC_URL = 'static/'
 # Our own CSS lives in static/ (static/css/output.css is built by Tailwind)
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+# Uploaded files (instrument photos). Not in Git; seed_inventory adds the
+# sample photos from inventory/seed_images/.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
 

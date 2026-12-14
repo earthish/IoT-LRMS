@@ -1,5 +1,29 @@
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.db import models
+
+PHOTO_TYPES = ["jpg", "jpeg", "png", "webp"]
+PHOTO_MAX_BYTES = 2 * 1024 * 1024  # 2 MB
+
+# The first bytes of each allowed image type. Checking them means a file only
+# renamed to .jpg (for example an HTML page) is refused.
+_PHOTO_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")
+
+
+def validate_photo(file):
+    """Accept only a real JPG, PNG or WebP image of at most 2 MB.
+
+    A plain FileField with this check is used instead of ImageField, because
+    ImageField needs the Pillow library and these checks are enough here.
+    """
+    if file.size > PHOTO_MAX_BYTES:
+        raise ValidationError("The photo must be 2 MB or smaller.")
+    file.seek(0)
+    head = file.read(12)
+    file.seek(0)
+    is_webp = head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    if not (head.startswith(_PHOTO_SIGNATURES) or is_webp):
+        raise ValidationError("Upload a JPG, PNG or WebP image.")
 
 
 class Category(models.Model):
@@ -28,6 +52,13 @@ class Instrument(models.Model):
         Category, on_delete=models.PROTECT, related_name="instruments"
     )
     description = models.TextField(blank=True)
+    # Optional photo, stored under MEDIA_ROOT/instruments/.
+    image = models.FileField(
+        "photo",
+        upload_to="instruments/",
+        blank=True,
+        validators=[FileExtensionValidator(PHOTO_TYPES), validate_photo],
+    )
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.AVAILABLE
     )

@@ -16,6 +16,8 @@ Including another URLconf
 from users.views import home
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -34,3 +36,7 @@ urlpatterns = [
     path('api/socrates/', include('socrates.api_urls')),
     path('', home, name='home'),
 ]
+
+# Serve uploaded photos while developing (DEBUG=True only; this adds nothing
+# when DEBUG is off). A deployed site serves /media/ from its web server.
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
