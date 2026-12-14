@@ -3,14 +3,22 @@
 Usage: python manage.py seed_inventory
 
 Safe to run more than once: an instrument that already exists (same name) is
-left alone, so edits made in the admin are never overwritten.
+left alone, so edits made in the admin are never overwritten. The only thing
+added to an existing instrument is its sample photo, and only if it has none.
 """
 
+from pathlib import Path
+
+from django.core.files import File
 from django.core.management.base import BaseCommand
+from django.utils.text import slugify
 
 from inventory.models import Category, Instrument
 
 S = Instrument.Status
+
+# Sample photos, named after the instrument: "Arduino Uno R3" -> arduino-uno-r3.jpg
+SEED_IMAGES = Path(__file__).resolve().parents[2] / "seed_images"
 
 # (category, name, available, total, status, is_bookable, description)
 SAMPLE_ITEMS = [
@@ -42,10 +50,10 @@ class Command(BaseCommand):
     help = "Load sample categories and instruments (skips any that already exist)."
 
     def handle(self, *args, **options):
-        created = 0
+        created = photos = 0
         for category_name, name, available, total, status, bookable, description in SAMPLE_ITEMS:
             category, _ = Category.objects.get_or_create(name=category_name)
-            _, was_created = Instrument.objects.get_or_create(
+            instrument, was_created = Instrument.objects.get_or_create(
                 name=name,
                 defaults={
                     "category": category,
@@ -57,8 +65,21 @@ class Command(BaseCommand):
                 },
             )
             created += was_created
+            photos += add_photo(instrument)
         self.stdout.write(
             self.style.SUCCESS(
-                f"Added {created} new instrument(s); {len(SAMPLE_ITEMS) - created} already existed."
+                f"Added {created} new instrument(s); {len(SAMPLE_ITEMS) - created} already existed. "
+                f"Added {photos} photo(s)."
             )
         )
+
+
+def add_photo(instrument):
+    """Attach the sample photo if the instrument has none. Returns 1 if added."""
+    path = SEED_IMAGES / f"{slugify(instrument.name)}.jpg"
+    if instrument.image or not path.exists():
+        return 0
+    with path.open("rb") as photo:
+        # Copies the file into MEDIA_ROOT/instruments/ and saves the instrument.
+        instrument.image.save(path.name, File(photo), save=True)
+    return 1

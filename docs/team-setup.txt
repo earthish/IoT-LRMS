@@ -67,7 +67,9 @@ Never commit .env, and never paste keys into the group chat.
     python manage.py seed_inventory
     python manage.py test
 
-All tests should pass.
+All tests should pass. seed_inventory also adds the instrument photos
+(into the media/ folder). On a database you already had, run it again to
+get them: it only adds what is missing and never changes your edits.
 
 
 6. MAKE YOURSELF STAFF AGAIN

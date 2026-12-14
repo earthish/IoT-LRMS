@@ -4,6 +4,9 @@ __pycache__/
 *.pyc
 db.sqlite3
 
+# Uploaded files (instrument photos)
+media/
+
 # macOS and design reference files (not part of the app)
 .DS_Store
 design/
