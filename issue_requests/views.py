@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from inventory.models import Instrument
@@ -16,7 +17,8 @@ PAGE_SIZE = 10
 @student_required
 @require_POST
 def basket_add(request, instrument_id):
-    """'Add to request' button on an instrument page (also used to change a quantity)."""
+    """'Add to request' on an inventory card or an instrument page (also used to
+    change a quantity). Cards send `next`, the inventory page they were on."""
     instrument = get_object_or_404(Instrument, pk=instrument_id)
     form = AddToBasketForm(request.POST)
     if not form.is_valid():
@@ -31,6 +33,13 @@ def basket_add(request, instrument_id):
 
     basket.set_item(request, instrument, quantity)
     messages.success(request, f"Added {quantity} × {instrument.name} to your request.")
+    # Back to the same search, page and card. `next` comes from the browser, so
+    # it is used only if it points to this site (never to another website).
+    next_url = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(f"{next_url}#item-{instrument.pk}")
     return redirect("inventory:list")
 
 
