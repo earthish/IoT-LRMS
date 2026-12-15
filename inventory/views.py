@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from issue_requests import basket
 from issue_requests.models import IssueRequest, IssueRequestItem
 from issue_requests.services import request_blocker
-from users.permissions import is_faculty
+from users.permissions import can_request, is_faculty
 
 from . import services
 from .models import Category, Instrument
@@ -35,6 +35,34 @@ def _build_url(current, **changes):
     return "?" + urlencode(params)
 
 
+def _add_card_actions(request, instruments):
+    """Set item.action: which button a student sees on each inventory card.
+
+    "book", "in_basket", "requested", "add", or "" for no button. This only
+    chooses the button; basket_add checks the rules again when it is pressed.
+    """
+    # One query for the whole page instead of one per card.
+    open_ids = set(
+        IssueRequestItem.objects.filter(
+            request__user=request.user,
+            instrument__in=instruments,
+            request__status__in=[IssueRequest.Status.PENDING, IssueRequest.Status.APPROVED],
+        ).values_list("instrument_id", flat=True)
+    )
+    for item in instruments:
+        available = item.status == Instrument.Status.AVAILABLE
+        if item.is_bookable:
+            item.action = "book" if available else ""
+        elif basket.quantity_of(request, item.pk):
+            item.action = "in_basket"
+        elif item.pk in open_ids:
+            item.action = "requested"
+        elif available and item.quantity_available > 0:
+            item.action = "add"
+        else:
+            item.action = ""
+
+
 @login_required  # every signed-in role (student, lab assistant, faculty) can browse
 def instrument_list(request):
     # Read the filters from the URL. Anything unexpected falls back to "no filter".
@@ -49,6 +77,9 @@ def instrument_list(request):
 
     results = services.search_instruments(query, category_id, availability, sort)
     page = Paginator(results, PAGE_SIZE).get_page(request.GET.get("page"))
+    show_actions = can_request(request.user)  # only students borrow items
+    if show_actions:
+        _add_card_actions(request, page.object_list)
 
     current = {
         "q": query,
@@ -83,6 +114,7 @@ def instrument_list(request):
 
     context = {
         "page": page,
+        "show_actions": show_actions,
         "query": query,
         "category_id": category_id,
         "availability": availability,

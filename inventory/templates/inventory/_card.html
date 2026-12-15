@@ -1,7 +1,9 @@
-{# One instrument in the grid. Needs `item` (an Instrument with .badge). #}
+{# One instrument in the grid. Needs `item` (an Instrument with .badge, and .action if `show_actions`). #}
+{# The link and the button sit side by side in the card, because a button cannot go inside a link. #}
+<div id="item-{{ item.pk }}" class="flex scroll-mt-24 flex-col overflow-hidden rounded-card border border-line bg-white transition hover:-translate-y-0.5 hover:border-focus hover:shadow-lift">
 <a href="{% url 'inventory:detail' item.pk %}"
    aria-label="{{ item.name }}, {{ item.category.name }}, {{ item.quantity_available }} of {{ item.quantity_total }} available, {{ item.badge.label }}"
-   class="flex flex-col overflow-hidden rounded-card border border-line bg-white text-ink no-underline transition hover:-translate-y-0.5 hover:border-focus hover:text-ink hover:shadow-lift">
+   class="flex flex-1 flex-col text-ink no-underline hover:text-ink focus-visible:-outline-offset-3">
   {% if item.image %}
   <span class="relative flex aspect-[4/3] w-full items-center justify-center border-b border-line bg-white">
     <img src="{{ item.image.url }}" alt="" loading="lazy" class="size-full object-contain p-5">
@@ -23,3 +25,5 @@
     </span>
   </span>
 </a>
+{% if show_actions %}{% include "inventory/_card_action.html" %}{% endif %}
+</div>
