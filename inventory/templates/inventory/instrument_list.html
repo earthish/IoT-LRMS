@@ -78,6 +78,8 @@
     {% endfor %}
   </div>
 
+  {% if show_actions %}{% include "inventory/_card_script.html" %}{% endif %}
+
   {% if page.paginator.num_pages > 1 %}
   <nav aria-label="Pages" class="flex items-center justify-center gap-3">
     {% if previous_url %}<a href="{{ previous_url }}" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold no-underline">← Previous</a>{% endif %}

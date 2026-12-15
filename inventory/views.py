@@ -51,10 +51,17 @@ def _add_card_actions(request, instruments):
     )
     for item in instruments:
         available = item.status == Instrument.Status.AVAILABLE
+        in_basket = basket.quantity_of(request, item.pk)
         if item.is_bookable:
             item.action = "book" if available else ""
-        elif basket.quantity_of(request, item.pk):
+        elif in_basket:
             item.action = "in_basket"
+            item.in_basket = in_basket
+            # The quantities the - and + buttons set. 0 removes the item. If it
+            # can no longer be requested, "-" removes it and "+" is off.
+            stock = item.quantity_available if available else 0
+            item.one_less = min(in_basket - 1, stock)
+            item.one_more = in_basket + 1 if in_basket < stock else None
         elif item.pk in open_ids:
             item.action = "requested"
         elif available and item.quantity_available > 0:

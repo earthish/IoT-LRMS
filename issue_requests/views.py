@@ -14,11 +14,25 @@ from .models import IssueRequest
 PAGE_SIZE = 10
 
 
+def _card_url(request, instrument_id):
+    """Where an inventory card's button returns to: the same search, page and card.
+
+    Cards send `next`. It comes from the browser, so it is used only if it
+    points to this site (never to another website). "" if there is none.
+    """
+    next_url = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return f"{next_url}#item-{instrument_id}"
+    return ""
+
+
 @student_required
 @require_POST
 def basket_add(request, instrument_id):
     """'Add to request' on an inventory card or an instrument page (also used to
-    change a quantity). Cards send `next`, the inventory page they were on."""
+    change a quantity)."""
     instrument = get_object_or_404(Instrument, pk=instrument_id)
     form = AddToBasketForm(request.POST)
     if not form.is_valid():
@@ -32,14 +46,10 @@ def basket_add(request, instrument_id):
         return redirect("inventory:detail", pk=instrument.pk)
 
     basket.set_item(request, instrument, quantity)
+    card_url = _card_url(request, instrument.pk)
+    if card_url:
+        return redirect(card_url)  # the card itself shows the new quantity
     messages.success(request, f"Added {quantity} × {instrument.name} to your request.")
-    # Back to the same search, page and card. `next` comes from the browser, so
-    # it is used only if it points to this site (never to another website).
-    next_url = request.POST.get("next", "")
-    if url_has_allowed_host_and_scheme(
-        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return redirect(f"{next_url}#item-{instrument.pk}")
     return redirect("inventory:list")
 
 
@@ -65,7 +75,7 @@ def basket_update(request, instrument_id):
 @require_POST
 def basket_remove(request, instrument_id):
     basket.remove_item(request, instrument_id)
-    return redirect("issue_requests:basket")
+    return redirect(_card_url(request, instrument_id) or "issue_requests:basket")
 
 
 @student_required

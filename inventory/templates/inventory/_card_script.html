@@ -1,0 +1,33 @@
+{# Lets the card buttons (Add, -, +) work without reloading the page. Without this script they still work, with a reload. #}
+<script>
+  document.addEventListener("submit", async (event) => {
+    const form = event.target;
+    const area = form.closest("[data-card-action]");
+    if (!area) return; // some other form, e.g. the search
+    event.preventDefault();
+    if (area.dataset.busy) return; // ignore clicks until the last one is saved
+    area.dataset.busy = "yes";
+
+    const card = "#" + area.parentElement.id + " [data-card-action]";
+    const step = form.querySelector("button").dataset.step;
+    try {
+      // The server saves the change and answers with the updated inventory page.
+      const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const updated = page.querySelector(card);
+      if (!response.ok || !updated) throw new Error("not saved");
+
+      // Copy only what changed: this card's buttons and the count in the menu.
+      area.replaceWith(updated);
+      const links = 'header a[href="{% url 'issue_requests:basket' %}"]';
+      const newLinks = page.querySelectorAll(links);
+      document.querySelectorAll(links).forEach((link, i) => (link.innerHTML = newLinks[i].innerHTML));
+
+      // Keep keyboard users on the button they pressed.
+      const same = updated.querySelector(`[data-step="${step}"]:not(:disabled)`);
+      (same || updated.querySelector("button"))?.focus({ preventScroll: true });
+    } catch {
+      form.submit(); // send it the normal way, so the server can show its message
+    }
+  });
+</script>
