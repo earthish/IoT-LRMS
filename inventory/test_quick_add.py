@@ -46,7 +46,33 @@ class QuickAddTests(TestCase):
             response, f"{page_url}#item-{self.uno.pk}", fetch_redirect_response=False
         )
         self.assertEqual(self.actions()["Uno"], "in_basket")
-        self.assertContains(self.client.get(self.list_url), "In your request")
+
+    def card(self):
+        page = self.client.get(self.list_url).context["page"]
+        return next(item for item in page.object_list if item.pk == self.uno.pk)
+
+    def test_plus_and_minus_quantities(self):
+        for quantity, less, more in ((1, 0, 2), (3, 2, 4), (5, 4, None)):  # 5 in stock
+            self.client.post(self.add_url, {"quantity": quantity, "next": self.list_url})
+            card = self.card()
+            self.assertEqual((card.in_basket, card.one_less, card.one_more), (quantity, less, more))
+
+    def test_minus_fixes_a_quantity_that_is_no_longer_possible(self):
+        self.client.post(self.add_url, {"quantity": 4, "next": self.list_url})
+        Instrument.objects.filter(pk=self.uno.pk).update(quantity_available=2)
+        self.assertEqual((self.card().one_less, self.card().one_more), (2, None))
+        Instrument.objects.filter(pk=self.uno.pk).update(status=Instrument.Status.MAINTENANCE)
+        self.assertEqual((self.card().one_less, self.card().one_more), (0, None))
+
+    def test_minus_at_one_removes_and_returns_to_the_card(self):
+        self.client.post(self.add_url, {"quantity": 1, "next": self.list_url})
+        remove_url = reverse("issue_requests:basket_remove", args=[self.uno.pk])
+        self.assertContains(self.client.get(self.list_url), f'action="{remove_url}"')
+        response = self.client.post(remove_url, {"next": self.list_url})
+        self.assertRedirects(
+            response, f"{self.list_url}#item-{self.uno.pk}", fetch_redirect_response=False
+        )
+        self.assertEqual(self.actions()["Uno"], "add")
 
     def test_never_redirects_to_another_website(self):
         for bad in ("https://evil.example/", "//evil.example/", "javascript:alert(1)"):

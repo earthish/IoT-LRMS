@@ -1,14 +1,28 @@
 {# The button under the stock bar, for students. The fixed height keeps the cards in a row lined up. #}
-<div class="h-[62px] px-[18px] pb-[18px]">
+<div data-card-action class="h-[62px] px-[18px] pb-[18px]">
   {% if item.action == "add" %}
   <form method="post" action="{% url 'issue_requests:basket_add' item.pk %}">
     {% csrf_token %}
     <input type="hidden" name="quantity" value="1">
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" aria-label="Add {{ item.name }} to request" class="h-11 w-full cursor-pointer rounded-full bg-accent px-4 text-sm font-semibold text-paper">Add to request</button>
+    <button type="submit" data-step="more" aria-label="Add {{ item.name }} to request" class="h-11 w-full cursor-pointer rounded-full bg-accent px-4 text-sm font-semibold text-paper">Add to request</button>
   </form>
   {% elif item.action == "in_basket" %}
-  <a href="{% url 'issue_requests:basket' %}" aria-label="{{ item.name }} is in your request, view request" class="flex h-11 items-center justify-center rounded-full bg-sky-deep px-4 text-sm font-semibold text-deep no-underline">✓ In your request</a>
+  <div role="group" aria-label="Quantity of {{ item.name }} in your request" class="flex h-11 items-center justify-between rounded-full bg-sky-deep">
+    <form method="post" action="{% if item.one_less %}{% url 'issue_requests:basket_add' item.pk %}{% else %}{% url 'issue_requests:basket_remove' item.pk %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="quantity" value="{{ item.one_less }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" data-step="less" aria-label="{% if item.one_less %}One less{% else %}Remove from request{% endif %}" class="flex size-11 cursor-pointer items-center justify-center rounded-full bg-accent text-xl font-bold text-paper">−</button>
+    </form>
+    <span aria-live="polite" class="text-sm font-semibold text-deep"><strong class="text-lg text-ink">{{ item.in_basket }}</strong> in request</span>
+    <form method="post" action="{% url 'issue_requests:basket_add' item.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="quantity" value="{{ item.one_more|default:'' }}">
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button type="submit" data-step="more" aria-label="One more"{% if not item.one_more %} disabled title="No more units available"{% endif %} class="flex size-11 cursor-pointer items-center justify-center rounded-full bg-accent text-xl font-bold text-paper disabled:cursor-not-allowed disabled:opacity-40">+</button>
+    </form>
+  </div>
   {% elif item.action == "requested" %}
   <a href="{% url 'issue_requests:list' %}" aria-label="{{ item.name }} already requested, view my requests" class="flex h-11 items-center justify-center rounded-full border border-line-strong bg-white px-4 text-sm font-semibold no-underline">Already requested</a>
   {% elif item.action == "book" %}
